@@ -1,0 +1,22 @@
+<?xml version="1.0"?>
+<launch>
+  <!-- franka_control and franka_controller -->
+  <arg name="robot_ip" default="192.168.1.2" />
+  <arg name="load_gripper" default="false" />
+  <arg name="debug" default="true" />
+
+  <include file="$(find franka_control)/launch/franka_control.launch">
+    <arg name="robot_ip" value="$(arg robot_ip)" />
+    <arg name="load_gripper" value="$(arg load_gripper)" />
+  </include>
+
+  <!-- override franka_control_node parameters -->
+  <rosparam command="load" ns="franka_control" file="$(find franka_joint_position_controller)/config/franka_control_node.yaml" />
+  <!-- load motion_generator -->
+  <rosparam command="load" file="$(find franka_joint_position_controller)/config/controller.yaml" />
+  <node name="controller_spawner" pkg="controller_manager" type="spawner" respawn="false" output="screen" args="joint_position_controller" />
+
+  <!-- change verbosity level -->
+  <node pkg="rosservice" type="rosservice" name="set_log_level" args="call --wait /franka_control/set_logger_level 'ros.franka_joint_position_controller' 'debug'" if="$(arg debug)" />
+
+</launch>

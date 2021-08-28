@@ -1,0 +1,16 @@
+<library path="lib/libfranka_joint_position_controller">
+  <class name="JointPositionController" 
+        type="FrankaJointPositionController" 
+        base_class_type="controller_interface::ControllerBase">
+    <description>
+      Joint position controller
+    </description>
+  </class>
+  <class name="CalibrationController" 
+        type="CalibrationController" 
+        base_class_type="controller_interface::ControllerBase">
+    <description>
+      collect trajectory for calibration
+    </description>
+  </class>
+</library>

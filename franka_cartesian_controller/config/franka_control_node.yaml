@@ -1,0 +1,11 @@
+collision_config:
+  lower_force_thresholds_nominal: [50.0, 50.0, 50.0, 40.0, 40.0, 40.0]  # [N, N, N, Nm, Nm, Nm]
+  upper_force_thresholds_nominal: [50.0, 50.0, 50.0, 40.0, 40.0, 40.0]  # [N, N, N, Nm, Nm, Nm]
+  lower_torque_thresholds_nominal: [30.0, 30.0, 25.0, 25.0, 20.0, 18.0, 12.0]  # [Nm]
+  upper_torque_thresholds_nominal: [30.0, 30.0, 25.0, 25.0, 20.0, 18.0, 12.0]  # [Nm]
+
+force_torque_sensor:
+  topic: gamma_ip60
+  frame_id: ft_sensor
+  rate: 1000  # Hz
+  ip: 192.168.1.1

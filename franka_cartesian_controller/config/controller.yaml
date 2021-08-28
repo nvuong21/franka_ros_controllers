@@ -1,0 +1,39 @@
+operational_space_controller:
+  type: OperationalSpaceController
+  arm_id: panda
+  joint_names:
+    - panda_joint1
+    - panda_joint2
+    - panda_joint3
+    - panda_joint4
+    - panda_joint5
+    - panda_joint6
+    - panda_joint7
+  publish_rate: 500
+  gain:
+    stiffness: [100.0, 100.0, 100.0, 100.0, 100., 100.]
+    damping_ratio: 1.0
+
+motion_generator:
+  type: franka_cartesian_controller/MotionGenerator
+  arm_id: panda
+  joint_names:
+    - panda_joint1
+    - panda_joint2
+    - panda_joint3
+    - panda_joint4
+    - panda_joint5
+    - panda_joint6
+    - panda_joint7
+  publish_rate: 500
+  gain:
+    stiffness: [400.0, 400.0, 200.0, 250.0, 250., 1500.]
+    # stiffness: [300.0, 300.0, 600.0, 600.0, 300., 500.]
+    # stiffness: [100.0, 100.0, 100.0, 200.0, 100., 5000.]
+    damping_ratio: 0.5
+    nullspace_stiffness: [20.0, 20.0, 20.0, 20.0, 20.0, 20.0, 20.0]   # with M pre multiplication
+    # nullspace_stiffness: [25.0, 25.0, 25.0, 25.0, 25.0, 25.0, 25.0]   # with M pre multiplication
+    # nullspace_stiffness: [10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0]   # without M pre multiplication
+
+franka_state_controller:
+  publish_rate: 500   # override publish_rate in franka_control

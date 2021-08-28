@@ -1,0 +1,17 @@
+<library path="lib/libfranka_cartesian_controller">
+  <class name="OperationalSpaceController" 
+        type="OSCRosController" 
+        base_class_type="controller_interface::ControllerBase">
+    <description>
+      Operation space controller
+    </description>
+  </class>
+
+  <class name="franka_cartesian_controller/MotionGenerator" 
+        type="franka_cartesian_controller::MotionGenerator" 
+        base_class_type="controller_interface::ControllerBase">
+    <description>
+      Motion generator
+    </description>
+  </class>
+</library>

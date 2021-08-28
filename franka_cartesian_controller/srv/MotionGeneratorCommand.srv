@@ -1,0 +1,4 @@
+MotionPrimitive motion
+---
+bool success
+float64 exec_time
