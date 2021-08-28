@@ -1,5 +1,11 @@
 # Controllers for franka robot
 
+## installation
+
+### (host) realtime kernel
+
+- follow this [link](https://frankaemika.github.io/docs/installation_linux.html#setting-up-the-real-time-kernel) to install the realtime kernel
+
 ## franka_cartesian_controller
 
 An implementation for the operational space controller and control mode
@@ -39,3 +45,7 @@ An implementation for the operational space controller and control mode
 - `ros_motion_generator.h`: ROS interface to generate motion for robot using the controllers and motion primitives
 
 ## franka_joint_position_controllers
+
+## Known errors
+
+- get an error `make[1]: *** No rule to make target 'debian/canonical-certs.pem', needed by 'certs/x509_certificate_list'.  Stop.` when runnning `fakeroot ...`: run `scripts/config --disable SYSTEM_TRUSTED_KEYS` ([source](https://askubuntu.com/questions/1329538/compiling-the-kernel-5-11-11))
