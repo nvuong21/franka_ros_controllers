@@ -8,18 +8,16 @@
 
 #include <franka_cartesian_controller/operational_space_controller.h>
 
-class OSCRosController
-    : public controller_interface::MultiInterfaceController<
-          franka_hw::FrankaModelInterface,
-          hardware_interface::EffortJointInterface,
-          franka_hw::FrankaStateInterface>
-{
+class OSCRosController : public controller_interface::MultiInterfaceController<
+                             franka_hw::FrankaModelInterface,
+                             hardware_interface::EffortJointInterface,
+                             franka_hw::FrankaStateInterface> {
  public:
   // require for ROS
-  bool init(hardware_interface::RobotHW *robot_hw,
-            ros::NodeHandle &nh) override;
-  void starting(const ros::Time &) override;
-  void update(const ros::Time &, const ros::Duration &period) override;
+  bool init(hardware_interface::RobotHW* robot_hw,
+            ros::NodeHandle& nh) override;
+  void starting(const ros::Time&) override;
+  void update(const ros::Time&, const ros::Duration& period) override;
 
  protected:
   // joint handles to send command
@@ -43,5 +41,4 @@ class OSCRosController
   // const double kUpdateGain = 0.99;
   // Matrix6d Kp_target_;
   // Matrix6d Kd_target_;
-
 };

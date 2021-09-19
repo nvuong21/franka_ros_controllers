@@ -24,4 +24,3 @@
   <node pkg="rosservice" type="rosservice" name="set_log_level" args="call --wait /franka_control/set_logger_level 'ros.franka_cartesian_controller' 'debug'" if="$(arg debug)" />
 
 </launch>
-

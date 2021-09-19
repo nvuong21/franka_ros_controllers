@@ -2,8 +2,7 @@
 #include <gtest/gtest.h>
 #include <ros/ros.h>
 
-TEST(UtilTransformation, testQuaternionDifference)
-{
+TEST(UtilTransformation, testQuaternionDifference) {
   using namespace transformation;
 
   Vector3d zero_vec = Vector3d::Zero();
@@ -16,11 +15,9 @@ TEST(UtilTransformation, testQuaternionDifference)
   Quaterniond q4(0., 1., 0., 0.);
 
   ASSERT_FALSE(quaternionDifference(q3, q4).isApprox(zero_vec));
-
 }
 
-int main(int argc, char **argv)
-{
+int main(int argc, char** argv) {
   testing::InitGoogleTest(&argc, argv);
   return RUN_ALL_TESTS();
 }

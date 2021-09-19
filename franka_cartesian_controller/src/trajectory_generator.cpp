@@ -1,9 +1,7 @@
 #include <franka_cartesian_controller/trajectory_generator.h>
 
-namespace trajectory_generator
-{
-Joint7DOFTrajectoryGenerator::Joint7DOFTrajectoryGenerator()
-{
+namespace trajectory_generator {
+Joint7DOFTrajectoryGenerator::Joint7DOFTrajectoryGenerator() {
   dq_max_ = 0.1 * franka_spec::JOINT_VELOCITY_LIMIT;
   ddq_max_start_ = 0.1 * franka_spec::JOINT_ACCELERATION_LIMIT;
   ddq_max_goal_ = 0.1 * franka_spec::JOINT_ACCELERATION_LIMIT;
@@ -19,36 +17,27 @@ Joint7DOFTrajectoryGenerator::Joint7DOFTrajectoryGenerator()
 }
 
 bool Joint7DOFTrajectoryGenerator::calculateDesiredValues(
-    double t, Vector7d* delta_q_d) const
-{
+    double t,
+    Vector7d* delta_q_d) const {
   Vector7i sign_delta_q;
   sign_delta_q << delta_q_.cwiseSign().cast<int>();
   Vector7d t_d = t_2_sync_ - t_1_sync_;
   Vector7d delta_t_2_sync = t_f_sync_ - t_2_sync_;
   std::array<bool, 7> joint_motion_finished{};
 
-  for (size_t i = 0; i < 7; i++)
-  {
-    if (std::abs(delta_q_[i]) < kDeltaQMotionFinished)
-    {
+  for (size_t i = 0; i < 7; i++) {
+    if (std::abs(delta_q_[i]) < kDeltaQMotionFinished) {
       (*delta_q_d)[i] = 0;
       joint_motion_finished[i] = true;
-    }
-    else
-    {
-      if (t < t_1_sync_[i])
-      {
+    } else {
+      if (t < t_1_sync_[i]) {
         (*delta_q_d)[i] = -1.0 / std::pow(t_1_sync_[i], 3.0) * dq_max_sync_[i] *
                           sign_delta_q[i] * (0.5 * t - t_1_sync_[i]) *
                           std::pow(t, 3.0);
-      }
-      else if (t >= t_1_sync_[i] && t < t_2_sync_[i])
-      {
+      } else if (t >= t_1_sync_[i] && t < t_2_sync_[i]) {
         (*delta_q_d)[i] =
             q_1_[i] + (t - t_1_sync_[i]) * dq_max_sync_[i] * sign_delta_q[i];
-      }
-      else if (t >= t_2_sync_[i] && t < t_f_sync_[i])
-      {
+      } else if (t >= t_2_sync_[i] && t < t_f_sync_[i]) {
         (*delta_q_d)[i] =
             delta_q_[i] +
             0.5 *
@@ -58,9 +47,7 @@ bool Joint7DOFTrajectoryGenerator::calculateDesiredValues(
                  (2.0 * t - 2.0 * t_1_sync_[i] - delta_t_2_sync[i] -
                   2.0 * t_d[i])) *
                 dq_max_sync_[i] * sign_delta_q[i];
-      }
-      else
-      {
+      } else {
         (*delta_q_d)[i] = delta_q_[i];
         joint_motion_finished[i] = true;
       }
@@ -70,8 +57,7 @@ bool Joint7DOFTrajectoryGenerator::calculateDesiredValues(
                      joint_motion_finished.cend(), [](bool x) { return x; });
 }
 
-void Joint7DOFTrajectoryGenerator::calculateSynchronizedValues()
-{
+void Joint7DOFTrajectoryGenerator::calculateSynchronizedValues() {
   Vector7d dq_max_reach(dq_max_);
   Vector7d t_f = Vector7d::Zero();
   Vector7d delta_t_2 = Vector7d::Zero();
@@ -81,16 +67,13 @@ void Joint7DOFTrajectoryGenerator::calculateSynchronizedValues()
   // delta_q_ = q_goal_ - q_start_
   sign_delta_q << delta_q_.cwiseSign().cast<int>();
 
-  for (size_t i = 0; i < 7; i++)
-  {
+  for (size_t i = 0; i < 7; i++) {
     // if delta_q_ < kDeltaQMotionFinished then do nothing
-    if (std::abs(delta_q_[i]) > kDeltaQMotionFinished)
-    {
+    if (std::abs(delta_q_[i]) > kDeltaQMotionFinished) {
       // Eq. 13.46
       if (std::abs(delta_q_[i]) <
           (3.0 / 4.0 * (std::pow(dq_max_[i], 2.0) / ddq_max_start_[i]) +
-           3.0 / 4.0 * (std::pow(dq_max_[i], 2.0) / ddq_max_goal_[i])))
-      {
+           3.0 / 4.0 * (std::pow(dq_max_[i], 2.0) / ddq_max_goal_[i]))) {
         // recalculate dq_max
         dq_max_reach[i] = std::sqrt(4.0 / 3.0 * delta_q_[i] * sign_delta_q[i] *
                                     (ddq_max_start_[i] * ddq_max_goal_[i]) /
@@ -107,16 +90,13 @@ void Joint7DOFTrajectoryGenerator::calculateSynchronizedValues()
   }
   // recalculate t1, t2, tf, dq_max_ to achieve synchronized motion
   double max_t_f = t_f.maxCoeff();
-  for (size_t i = 0; i < 7; i++)
-  {
-    if (std::abs(delta_q_[i]) > kDeltaQMotionFinished)
-    {
+  for (size_t i = 0; i < 7; i++) {
+    if (std::abs(delta_q_[i]) > kDeltaQMotionFinished) {
       double a = 1.5 / 2.0 * (ddq_max_goal_[i] + ddq_max_start_[i]);
       double b = -1.0 * max_t_f * ddq_max_goal_[i] * ddq_max_start_[i];
       double c = std::abs(delta_q_[i]) * ddq_max_goal_[i] * ddq_max_start_[i];
       double delta = b * b - 4.0 * a * c;
-      if (delta < 0.0)
-      {
+      if (delta < 0.0) {
         delta = 0.0;
       }
       dq_max_sync_[i] = (-1.0 * b - std::sqrt(delta)) / (2.0 * a);
@@ -132,10 +112,8 @@ void Joint7DOFTrajectoryGenerator::calculateSynchronizedValues()
 
 bool Joint7DOFTrajectoryGenerator::update(Vector7d& out,
                                           const Vector7d& q_current,
-                                          double period)
-{
-  if (time_ == 0.0)
-  {
+                                          double period) {
+  if (time_ == 0.0) {
     q_start_ = q_current;
     delta_q_ = q_goal_ - q_start_;
     calculateSynchronizedValues();
@@ -150,8 +128,7 @@ bool Joint7DOFTrajectoryGenerator::update(Vector7d& out,
   return motion_finished;
 }
 
-Point4DOFTrajectoryGenerator::Point4DOFTrajectoryGenerator()
-{
+Point4DOFTrajectoryGenerator::Point4DOFTrajectoryGenerator() {
   // dq_max_ = 0.1 * franka_spec::JOINT_VELOCITY_LIMIT;
   // ddq_max_start_ = 0.1 * franka_spec::JOINT_ACCELERATION_LIMIT;
   // ddq_max_goal_ = 0.1 * franka_spec::JOINT_ACCELERATION_LIMIT;
@@ -167,36 +144,27 @@ Point4DOFTrajectoryGenerator::Point4DOFTrajectoryGenerator()
 }
 
 bool Point4DOFTrajectoryGenerator::calculateDesiredValues(
-    double t, Vector4d* delta_q_d) const
-{
+    double t,
+    Vector4d* delta_q_d) const {
   Vector4i sign_delta_q;
   sign_delta_q << delta_q_.cwiseSign().cast<int>();
   Vector4d t_d = t_2_sync_ - t_1_sync_;
   Vector4d delta_t_2_sync = t_f_sync_ - t_2_sync_;
   std::array<bool, 4> joint_motion_finished{};
 
-  for (size_t i = 0; i < 4; i++)
-  {
-    if (std::abs(delta_q_[i]) < kDeltaQMotionFinished)
-    {
+  for (size_t i = 0; i < 4; i++) {
+    if (std::abs(delta_q_[i]) < kDeltaQMotionFinished) {
       (*delta_q_d)[i] = 0;
       joint_motion_finished[i] = true;
-    }
-    else
-    {
-      if (t < t_1_sync_[i])
-      {
+    } else {
+      if (t < t_1_sync_[i]) {
         (*delta_q_d)[i] = -1.0 / std::pow(t_1_sync_[i], 3.0) * dq_max_sync_[i] *
                           sign_delta_q[i] * (0.5 * t - t_1_sync_[i]) *
                           std::pow(t, 3.0);
-      }
-      else if (t >= t_1_sync_[i] && t < t_2_sync_[i])
-      {
+      } else if (t >= t_1_sync_[i] && t < t_2_sync_[i]) {
         (*delta_q_d)[i] =
             q_1_[i] + (t - t_1_sync_[i]) * dq_max_sync_[i] * sign_delta_q[i];
-      }
-      else if (t >= t_2_sync_[i] && t < t_f_sync_[i])
-      {
+      } else if (t >= t_2_sync_[i] && t < t_f_sync_[i]) {
         (*delta_q_d)[i] =
             delta_q_[i] +
             0.5 *
@@ -206,9 +174,7 @@ bool Point4DOFTrajectoryGenerator::calculateDesiredValues(
                  (2.0 * t - 2.0 * t_1_sync_[i] - delta_t_2_sync[i] -
                   2.0 * t_d[i])) *
                 dq_max_sync_[i] * sign_delta_q[i];
-      }
-      else
-      {
+      } else {
         (*delta_q_d)[i] = delta_q_[i];
         joint_motion_finished[i] = true;
       }
@@ -218,8 +184,7 @@ bool Point4DOFTrajectoryGenerator::calculateDesiredValues(
                      joint_motion_finished.cend(), [](bool x) { return x; });
 }
 
-void Point4DOFTrajectoryGenerator::calculateSynchronizedValues()
-{
+void Point4DOFTrajectoryGenerator::calculateSynchronizedValues() {
   Vector4d dq_max_reach(dq_max_);
   Vector4d t_f = Vector4d::Zero();
   Vector4d delta_t_2 = Vector4d::Zero();
@@ -229,16 +194,13 @@ void Point4DOFTrajectoryGenerator::calculateSynchronizedValues()
   // delta_q_ = q_goal_ - q_start_
   sign_delta_q << delta_q_.cwiseSign().cast<int>();
 
-  for (size_t i = 0; i < 4; i++)
-  {
+  for (size_t i = 0; i < 4; i++) {
     // if delta_q_ < kDeltaQMotionFinished then do nothing
-    if (std::abs(delta_q_[i]) > kDeltaQMotionFinished)
-    {
+    if (std::abs(delta_q_[i]) > kDeltaQMotionFinished) {
       // Eq. 13.46
       if (std::abs(delta_q_[i]) <
           (3.0 / 4.0 * (std::pow(dq_max_[i], 2.0) / ddq_max_start_[i]) +
-           3.0 / 4.0 * (std::pow(dq_max_[i], 2.0) / ddq_max_goal_[i])))
-      {
+           3.0 / 4.0 * (std::pow(dq_max_[i], 2.0) / ddq_max_goal_[i]))) {
         // recalculate dq_max
         dq_max_reach[i] = std::sqrt(4.0 / 3.0 * delta_q_[i] * sign_delta_q[i] *
                                     (ddq_max_start_[i] * ddq_max_goal_[i]) /
@@ -255,16 +217,13 @@ void Point4DOFTrajectoryGenerator::calculateSynchronizedValues()
   }
   // recalculate t1, t2, tf, dq_max_ to achieve synchronized motion
   double max_t_f = t_f.maxCoeff();
-  for (size_t i = 0; i < 4; i++)
-  {
-    if (std::abs(delta_q_[i]) > kDeltaQMotionFinished)
-    {
+  for (size_t i = 0; i < 4; i++) {
+    if (std::abs(delta_q_[i]) > kDeltaQMotionFinished) {
       double a = 1.5 / 2.0 * (ddq_max_goal_[i] + ddq_max_start_[i]);
       double b = -1.0 * max_t_f * ddq_max_goal_[i] * ddq_max_start_[i];
       double c = std::abs(delta_q_[i]) * ddq_max_goal_[i] * ddq_max_start_[i];
       double delta = b * b - 4.0 * a * c;
-      if (delta < 0.0)
-      {
+      if (delta < 0.0) {
         delta = 0.0;
       }
       dq_max_sync_[i] = (-1.0 * b - std::sqrt(delta)) / (2.0 * a);
@@ -278,8 +237,7 @@ void Point4DOFTrajectoryGenerator::calculateSynchronizedValues()
   }
 }
 
-CartesianPoseTrajectoryGenerator::CartesianPoseTrajectoryGenerator()
-{
+CartesianPoseTrajectoryGenerator::CartesianPoseTrajectoryGenerator() {
   dx_max_ = franka_spec::CARTESIAN_VELOCITY_LIMIT;
   ddx_max_start_ = franka_spec::CARTESIAN_ACCELERATION_LIMIT;
   ddx_max_goal_ = franka_spec::CARTESIAN_ACCELERATION_LIMIT;
@@ -293,10 +251,8 @@ bool CartesianPoseTrajectoryGenerator::update(Vector3d& p_out,
                                               Quaterniond& q_out,
                                               const Vector3d& p_current,
                                               const Quaterniond& q_current,
-                                              double period)
-{
-  if (time_ == 0.)
-  {
+                                              double period) {
+  if (time_ == 0.) {
     p_start_ = p_current;
     q_start_ = q_current;
     // configuration

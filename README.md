@@ -49,3 +49,9 @@ An implementation for the operational space controller and control mode
 ## Known errors
 
 - get an error `make[1]: *** No rule to make target 'debian/canonical-certs.pem', needed by 'certs/x509_certificate_list'.  Stop.` when runnning `fakeroot ...`: run `scripts/config --disable SYSTEM_TRUSTED_KEYS` ([source](https://askubuntu.com/questions/1329538/compiling-the-kernel-5-11-11))
+
+## TODO
+
+- add installation for dependencies
+  - `netft`
+

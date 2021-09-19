@@ -18,8 +18,7 @@
 
 using franka_hw::ServiceContainer;
 
-int main(int argc, char** argv)
-{
+int main(int argc, char** argv) {
   ros::init(argc, argv, "franka_control_node");
 
   ros::NodeHandle public_node_handle;
@@ -27,8 +26,7 @@ int main(int argc, char** argv)
 
   // change here
   franka_hw::FrankaHWForceTorqueSensor franka_control;
-  if (!franka_control.init(public_node_handle, node_handle))
-  {
+  if (!franka_control.init(public_node_handle, node_handle)) {
     ROS_ERROR(
         "franka_control_node: Failed to initialize FrankaHW class. Shutting "
         "down!");
@@ -47,17 +45,13 @@ int main(int argc, char** argv)
   actionlib::SimpleActionServer<franka_msgs::ErrorRecoveryAction>
       recovery_action_server(
           node_handle, "error_recovery",
-          [&](const franka_msgs::ErrorRecoveryGoalConstPtr&)
-          {
-            try
-            {
+          [&](const franka_msgs::ErrorRecoveryGoalConstPtr&) {
+            try {
               robot.automaticErrorRecovery();
               has_error = false;
               recovery_action_server.setSucceeded();
               ROS_INFO("Recovered from error");
-            }
-            catch (const franka::Exception& ex)
-            {
+            } catch (const franka::Exception& ex) {
               recovery_action_server.setAborted(
                   franka_msgs::ErrorRecoveryResult(), ex.what());
             }
@@ -66,8 +60,7 @@ int main(int argc, char** argv)
 
   // Initialize robot state before loading any controller
   geometry_msgs::WrenchStamped data;
-  if (netft->waitForNewData())
-  {
+  if (netft->waitForNewData()) {
     netft->getData(data);
   }
   franka_control.update(robot.readOnce(), data);
@@ -81,13 +74,11 @@ int main(int argc, char** argv)
   ros::AsyncSpinner spinner(4);
   spinner.start();
 
-  while (ros::ok())
-  {
+  while (ros::ok()) {
     ros::Time last_time = ros::Time::now();
 
     // Wait until controller has been activated or error has been recovered
-    while (!franka_control.controllerActive() || has_error)
-    {
+    while (!franka_control.controllerActive() || has_error) {
       // change here: update force torque sensor signal
       geometry_msgs::WrenchStamped data;
       netft->getData(data);
@@ -99,20 +90,16 @@ int main(int argc, char** argv)
       franka_control.checkJointLimits();
       last_time = now;
 
-      if (!ros::ok())
-      {
+      if (!ros::ok()) {
         return 0;
       }
     }
 
-    try
-    {
+    try {
       // Run control loop. Will exit if the controller is switched.
       franka_control.control(
-          [&](const ros::Time& now, const ros::Duration& period)
-          {
-            if (period.toSec() == 0.0)
-            {
+          [&](const ros::Time& now, const ros::Duration& period) {
+            if (period.toSec() == 0.0) {
               // update force torque
               geometry_msgs::WrenchStamped data;
               netft->getData(data);
@@ -121,9 +108,7 @@ int main(int argc, char** argv)
               control_manager.update(now, period, true);
               franka_control.checkJointLimits();
               franka_control.reset();
-            }
-            else
-            {
+            } else {
               geometry_msgs::WrenchStamped data;
               netft->getData(data);
               franka_control.update(data);
@@ -133,9 +118,7 @@ int main(int argc, char** argv)
             }
             return ros::ok();
           });
-    }
-    catch (const franka::ControlException& e)
-    {
+    } catch (const franka::ControlException& e) {
       ROS_ERROR("%s", e.what());
       has_error = true;
     }
