@@ -5,16 +5,17 @@ import os
 import yaml
 import rospkg
 
-ZERO_POSITION = (0.0, 0.0, 0.0)
-ZERO_WRENCH = (0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
 IDENTITY_QUATERNION = (1.0, 0, 0, 0)
+BASE_POSITION = (0.0, 0.0, 0.0)
+BASE_QUATERNION = IDENTITY_QUATERNION
+ZERO_WRENCH = (0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
 
 # ---- robot configuration
 CARTESIAN_VELOCITY_LIMIT = (1.7, 1.7, 1.7, 2.5, 2.5, 2.5)
 
 # ---- default motion primitive parameters
-TASK_FRAME_POS_DEFAULT = ZERO_POSITION
-TASK_FRAME_QUAT_DEFAULT = IDENTITY_QUATERNION
+TASK_FRAME_POS_DEFAULT = BASE_POSITION
+TASK_FRAME_QUAT_DEFAULT = BASE_QUATERNION
 # move to pose (as from motion_primitives.h)
 POSE_LINEAR_SPEED = 0.1  # m/s
 POSE_ROTATION_SPEED = 0.5  # rad/s

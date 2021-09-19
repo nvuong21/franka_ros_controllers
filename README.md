@@ -1,20 +1,30 @@
 # Controllers for franka robot
 
+## Requirements
+
+- `ros-kinetic` for Ubuntu 16.04, `ros-melodic` for Ubuntu 18.04
+- realtime kernel and `libfranka` version 0.7.1: the installation guide can be found [here](https://frankaemika.github.io/docs/installation_linux.html). Need to checkout to tag `0.7.1` and build from source
+- `python`
+
 ## installation
 
-### (host) realtime kernel
+- clone this repo to the `src` folder of your `$CATKIN_WS`
+- install dependencies
 
-- follow this [link](https://frankaemika.github.io/docs/installation_linux.html#setting-up-the-real-time-kernel) to install the realtime kernel
+      pip install wstool
+      cd $CATKIN_WS/src
+      wstool init .
+      wstool merge franka_controllers/dependencies.rosinstall
+      wstool update
+  if you have installed `franka_ros`, choose *skip* if asked
 
-## franka_cartesian_controller
+      rosdep update
+      rosdep install --from-paths . --ignore-src -r -y --skip-keys libfranka
 
-An implementation for the operational space controller and control mode
+- build packages
 
-### Dependency
-
-- `ros-kinetic` for Ubuntu 16.04, `ros-melodic` for Ubuntu 18.04 
-- `libfranka` version 0.7.1: the installation guide can be found [here](https://frankaemika.github.io/docs/installation_linux.html). Note that you need to install from source to install `libfranka` version 0.7.1
-- `franka_ros` for the corresponding ROS version
+      cd $CATKIN_WS
+      catkin_make -DCMAKE_BUILD_TYPE=Release -DFranka_DIR:PATH=/path/to/libfranka/build
 
 <!-- - recompile `geometry2` package for python3 (assume that you use `conda`)
 
@@ -25,33 +35,25 @@ An implementation for the operational space controller and control mode
       wstool up
       rosdep install --from-paths src --ignore-src -y -r -->
 
-### Installation
+<!-- ### Installation
 
 - install [`catkin_tool`](https://catkin-tools.readthedocs.io/en/latest/)
-- build the ROS package
+- build the ROS package -->
 
-### Usage
+## Usage
 
-- run the controller
-- send command in terms of motion primitives
-- visualize
+- The simplest way to use this package is through the `motion_generator` class in `franka_cartesian_controller` package. Refer to the file `motion_generator.py` for the documentation and `move_to_pose_example.py` in the `script` folder of `franka_cartesian_controller` for an example
 
-### Files description
+<!-- ### Files description
 
 - `operational_space_controller.h`: implementation of the hybrid motion force controller
 - `osc_ros_controller.h`: ROS interface for the operational space controller
 - `trajectory_gererator.h`: point-to-point trajectory generator in joint and task space
 - `motion_primitives.h`: implementaion of motion primitives
-- `ros_motion_generator.h`: ROS interface to generate motion for robot using the controllers and motion primitives
+- `ros_motion_generator.h`: ROS interface to generate motion for robot using the controllers and motion primitives -->
 
-## franka_joint_position_controllers
+<!-- ## franka_joint_position_controllers -->
 
 ## Known errors
 
 - get an error `make[1]: *** No rule to make target 'debian/canonical-certs.pem', needed by 'certs/x509_certificate_list'.  Stop.` when runnning `fakeroot ...`: run `scripts/config --disable SYSTEM_TRUSTED_KEYS` ([source](https://askubuntu.com/questions/1329538/compiling-the-kernel-5-11-11))
-
-## TODO
-
-- add installation for dependencies
-  - `netft`
-

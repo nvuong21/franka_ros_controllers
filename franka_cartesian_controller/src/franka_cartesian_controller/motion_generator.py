@@ -41,7 +41,7 @@ class EndEffectorState:
 
 
 class MotionGenerator:
-    """Motion generator interface
+    """Interface to send command and store published state
 
     Args
         verbose (str): ["debug", "info", "warn", "error", "fatal"]
@@ -57,7 +57,7 @@ class MotionGenerator:
         rospy.init_node("motion_generator", log_level=log_level)
         self.controller_name = "motion_generator"
 
-        # service to run mp
+        # service to run motion primitive
         self.service_run_motion_primitive = create_service(
             "/motion_generator/run_motion_primitive",
             MotionGeneratorCommand,
@@ -79,20 +79,22 @@ class MotionGenerator:
             "/motion_generator/set_reference_joint", Trigger, persistent=False
         )
 
-        # motion gen state
+        # controller state
         self._controller_state = dict(
             t=None,
             current=EndEffectorState(),
             desired=EndEffectorState(),
             error=None,
         )
+        # end-effector state in task frame
         self._eef_state_task = dict(t=None, state=EndEffectorState())
+        # franka state
         self._robot_state = dict(
             t=None,
             F_T_EE=None,
         )
 
-        # controller state
+        # controller state subscriber
         controller_state_topic = "/motion_generator/controller_state"
         rospy.logdebug(
             f"Try to initialize subscriber to {controller_state_topic}"
@@ -116,7 +118,7 @@ class MotionGenerator:
                 return
         rospy.logdebug(f"Subscribed to {controller_state_topic} topic")
 
-        # eef task state
+        # end-effector state in task frame subscriber
         eef_state_task_topic = "/motion_generator/eef_state_task"
         rospy.logdebug(
             f"Try to initialize subscriber to {eef_state_task_topic}"
@@ -140,7 +142,7 @@ class MotionGenerator:
                 return
         rospy.logdebug(f"Subscribed to {eef_state_task_topic} topic")
 
-        # franka_state
+        # franka_state subscriber
         franka_state_topic = "franka_state_controller/franka_states"
         rospy.logdebug(
             f"Try to initialize subscriber to {eef_state_task_topic}"
@@ -174,7 +176,7 @@ class MotionGenerator:
     def _franka_state_callback(self, msg):
         self._robot_state["t"] = msg.time
         self._robot_state["F_T_EE"] = msg.F_T_EE
-        self._robot_state["q"]=msg.q
+        self._robot_state["q"] = msg.q
 
     def request_motion(self, motion_type: str, params: dict):
         print(params)
@@ -191,15 +193,43 @@ class MotionGenerator:
 
     def move_to_pose_request(
         self,
-        target_pos: Union[Tuple, List],
-        target_quat: Union[Tuple, List],
+        target_pos: Union[Tuple, List] = None,
+        target_quat: Union[Tuple, List] = None,
         linear_speed: float = common.POSE_LINEAR_SPEED,
         rotation_speed: float = common.POSE_ROTATION_SPEED,
         max_duration: float = common.POSE_MAX_DURATION,
-        task_frame_pos: Union[Tuple, List] = common.ZERO_POSITION,
-        task_frame_quat: Union[Tuple, List] = common.IDENTITY_QUATERNION,
+        task_frame_pos: Union[Tuple, List] = common.BASE_POSITION,
+        task_frame_quat: Union[Tuple, List] = common.BASE_QUATERNION,
     ) -> Tuple[bool, float]:
+        """Send request to move from current position to a target position and/or target orientation
+
+        Args:
+            target_pos (Union[Tuple, List], optional): target position defined in a the task frame
+            target_quat (Union[Tuple, List], optional): target orientation defined in a the task frame
+            linear_speed (float, optional): [description]. Defaults to common.POSE_LINEAR_SPEED.
+                maximum translational speed (in m/s)
+
+            rotation_speed (float, optional): [description]. Defaults to common.POSE_ROTATION_SPEED.
+                maximum rotational speed (in m/s)
+
+            max_duration (float, optional): [description]. Defaults to common.POSE_MAX_DURATION.
+                maximum moving duration
+
+            task_frame_pos (Union[Tuple, List], optional): [description]. Defaults to common.BASE_POSITION.
+                position of the task frame (default to base frame)
+
+            task_frame_quat (Union[Tuple, List], optional): [description]. Defaults to common.BASE_QUATERNION.
+                orientation of the task frame (default to base frame)
+
+        Returns:
+            Tuple[bool, float]: [description]
+        """
         rospy.logdebug("Sending MoveToPose motion request")
+        # TODO this only true if task_frame_pos and task_frame_quat is set as default
+        if target_pos is None:
+            target_pos = self.eef_pos.copy()
+        if target_quat is None:
+            target_quat = self.eef_quat.copy()
         param = MoveToPoseParam(
             target_pos,
             target_quat,
@@ -223,12 +253,45 @@ class MotionGenerator:
         speed: float,
         force_thresh: float,
         max_duration: float = common.CONTACT_MAX_DURATION,
-        task_frame_pos: Union[Tuple, List] = common.ZERO_POSITION,
-        task_frame_quat: Union[Tuple, List] = common.IDENTITY_QUATERNION,
+        task_frame_pos: Union[Tuple, List] = common.BASE_POSITION,
+        task_frame_quat: Union[Tuple, List] = common.BASE_QUATERNION,
         target_force: Union[Tuple, List] = common.ZERO_WRENCH,
         kp: Union[Tuple, List] = common.OSC_CONTROLLER_STIFFNESS,
         damping_ratio: float = common.OSC_CONTROLLER_DAMPING_RATIO,
     ) -> Tuple[bool, float]:
+        """Send request to move along an axis with constant speed until `max_duration` secs have passed
+        or the contact force between robot and environment exceed `force_thresh
+
+        Args:
+            direction (Union[Tuple, List]): a 6d vector defining the translation/rotation direction.
+                If the first 3 numbers are defined, the motion is translation, otherwise it's a rotation
+
+            speed (float): speed of movement (m/s for translation and rad/s for rotation)
+
+            force_thresh (float): the force threshold to terminate motion
+
+            max_duration (float, optional): [description]. Defaults to common.POSE_MAX_DURATION.
+                maximum moving duration
+
+            task_frame_pos (Union[Tuple, List], optional): [description]. Defaults to common.BASE_POSITION.
+                position of the task frame (default to base frame)
+
+            task_frame_quat (Union[Tuple, List], optional): [description]. Defaults to common.BASE_QUATERNION.
+                orientation of the task frame (default to base frame)
+
+            target_force (Union[Tuple, List], optional): [description]. Defaults to common.ZERO_WRENCH.
+                desired force (expressed to base frame)
+
+            kp (Union[Tuple, List], optional): [description]. Defaults to common.OSC_CONTROLLER_STIFFNESS.
+                stiffness of the controller
+
+            damping_ratio (float, optional): [description]. Defaults to common.OSC_CONTROLLER_DAMPING_RATIO.
+                damping_ratio of the controller
+
+        Returns:
+            Tuple[bool, float]: [description]
+        """
+
         rospy.logdebug("Sending MoveToContact motion request")
         param = MoveToContactParam(
             direction,
@@ -254,12 +317,43 @@ class MotionGenerator:
         direction: Union[Tuple, List],
         speed: float,
         target_distance: float,
-        task_frame_pos: Union[Tuple, List] = common.ZERO_POSITION,
-        task_frame_quat: Union[Tuple, List] = common.IDENTITY_QUATERNION,
+        task_frame_pos: Union[Tuple, List] = common.BASE_POSITION,
+        task_frame_quat: Union[Tuple, List] = common.BASE_QUATERNION,
         target_force: Union[Tuple, List] = common.ZERO_WRENCH,
         kp: Union[Tuple, List] = common.OSC_CONTROLLER_STIFFNESS,
         damping_ratio: float = common.OSC_CONTROLLER_DAMPING_RATIO,
     ) -> Tuple[bool, float]:
+        """Send request to move along an axis with constant speed for a fixed distance
+
+        Args:
+            direction (Union[Tuple, List]): a 6d vector defining the translation/rotation direction.
+                If the first 3 numbers are defined, the motion is translation, otherwise it's a rotation
+
+            speed (float): speed of movement (m/s for translation and rad/s for rotation)
+
+            target_distance (float): the taget translational (m)/rotational (rad) distance
+
+            max_duration (float, optional): [description]. Defaults to common.POSE_MAX_DURATION.
+                maximum moving duration
+
+            task_frame_pos (Union[Tuple, List], optional): [description]. Defaults to common.BASE_POSITION.
+                position of the task frame (default to base frame)
+
+            task_frame_quat (Union[Tuple, List], optional): [description]. Defaults to common.BASE_QUATERNION.
+                orientation of the task frame (default to base frame)
+
+            target_force (Union[Tuple, List], optional): [description]. Defaults to common.BASE_QUATERNION.
+                desired force (expressed in task frame)
+
+            kp (Union[Tuple, List], optional): [description]. Defaults to common.OSC_CONTROLLER_STIFFNESS.
+                stiffness of the controller
+
+            damping_ratio (float, optional): [description]. Defaults to common.OSC_CONTROLLER_DAMPING_RATIO.
+                damping ratio of the controller
+
+        Returns:
+            Tuple[bool, float]: [description]
+        """
         rospy.logdebug("Sending MoveFixedDistance motion request")
         param = MoveFixedDistanceParam(
             direction,
@@ -284,12 +378,37 @@ class MotionGenerator:
         admittance_gain: Union[Tuple, List],
         target_pos: Union[Tuple, List],
         max_duration: float = common.INSERT_MAX_DURATION,
-        task_frame_pos: Union[Tuple, List] = common.ZERO_POSITION,
-        task_frame_quat: Union[Tuple, List] = common.IDENTITY_QUATERNION,
+        task_frame_pos: Union[Tuple, List] = common.BASE_POSITION,
+        task_frame_quat: Union[Tuple, List] = common.BASE_QUATERNION,
         target_force: Union[Tuple, List] = common.ZERO_WRENCH,
         kp: Union[Tuple, List] = common.OSC_CONTROLLER_STIFFNESS,
         damping_ratio: float = common.OSC_CONTROLLER_DAMPING_RATIO,
     ) -> Tuple[bool, float]:
+        """Insert motion (specific to peginhole)
+
+        Args:
+            admittance_gain (Union[Tuple, List]): admittance gain relating feedback force and desired velocity
+            target_pos (Union[Tuple, List]): target position for terminate motion
+            max_duration (float, optional): [description]. Defaults to common.INSERT_MAX_DURATION.
+                Maximum executing direction
+            task_frame_pos (Union[Tuple, List], optional): [description]. Defaults to common.BASE_POSITION.
+                position of the task frame (default to base frame)
+
+            task_frame_quat (Union[Tuple, List], optional): [description]. Defaults to common.BASE_QUATERNION.
+                orientation of the task frame (default to base frame)
+
+            target_force (Union[Tuple, List], optional): [description]. Defaults to common.BASE_QUATERNION.
+                desired force (expressed in task frame)
+
+            kp (Union[Tuple, List], optional): [description]. Defaults to common.OSC_CONTROLLER_STIFFNESS.
+                stiffness of the controller
+
+            damping_ratio (float, optional): [description]. Defaults to common.OSC_CONTROLLER_DAMPING_RATIO.
+                damping ratio of the controller
+
+        Returns:
+            Tuple[bool, float]: [description]
+        """
         rospy.logdebug("Sending InsertByAdmittance motion request")
         param = InsertByAdmittanceParam(
             admittance_gain,
@@ -310,11 +429,21 @@ class MotionGenerator:
         return response.success, response.exec_time
 
     def reset_controller_request(self):
+        """Reset controller
+
+        Returns:
+            [type]: [description]
+        """
         req = TriggerRequest()
         self.service_reset_controller(req)
         return True
 
     def reset_offset_force_request(self):
+        """Set the current force reading of the force torque sensor for offseting
+
+        Returns:
+            [type]: [description]
+        """
         req = TriggerRequest()
         self.service_reset_offset_force(req)
         return True
@@ -325,9 +454,10 @@ class MotionGenerator:
         return True
 
     def hold_current_pose(self):
+        """A simple command that keep the end-effector at the current position"""
         self.move_to_pose_request(
-            target_pos=self.eef_pos,
-            target_quat=self.eef_quat,
+            # target_pos=self.eef_pos,
+            # target_quat=self.eef_quat,
             linear_speed=0.01,
             rotation_speed=0.1,
         )
