@@ -3,8 +3,8 @@
 #include <controller_interface/multi_interface_controller.h>
 #include <franka_cartesian_controller/EndEffectorStateStamped.h>
 #include <franka_cartesian_controller/MotionGeneratorCommand.h>
-#include <franka_cartesian_controller/OSCControllerState.h>
 #include <franka_cartesian_controller/MotionPrimitiveInfo.h>
+#include <franka_cartesian_controller/OSCControllerState.h>
 #include <franka_cartesian_controller/motion_primitives.h>
 #include <franka_cartesian_controller/operational_space_controller.h>
 #include <franka_hw/franka_model_interface.h>
@@ -20,8 +20,7 @@
 #include <ros/time.h>
 #include <std_srvs/Trigger.h>
 
-namespace franka_cartesian_controller
-{
+namespace franka_cartesian_controller {
 // publisher
 //
 // - /motion_generator/controller_state, OSCControllerState
@@ -36,19 +35,17 @@ class MotionGenerator : public controller_interface::MultiInterfaceController<
                             franka_hw::FrankaModelInterface,
                             hardware_interface::EffortJointInterface,
                             franka_hw::FrankaStateInterface,
-                            hardware_interface::ForceTorqueSensorInterface>
-{
+                            hardware_interface::ForceTorqueSensorInterface> {
  public:
   // require for ROS
-  bool init(hardware_interface::RobotHW *robot_hw,
-            ros::NodeHandle &root_nh,
-            ros::NodeHandle &controller_nh) override;
-  void starting(const ros::Time &) override;
-  void update(const ros::Time &, const ros::Duration &period) override;
+  bool init(hardware_interface::RobotHW* robot_hw,
+            ros::NodeHandle& root_nh,
+            ros::NodeHandle& controller_nh) override;
+  void starting(const ros::Time&) override;
+  void update(const ros::Time&, const ros::Duration& period) override;
 
  private:
-  struct TimeData
-  {
+  struct TimeData {
     TimeData() : time(0.0), period(0.0), uptime(0.0) {}
 
     ros::Time time;        ///< Time of last update cycle
@@ -101,24 +98,22 @@ class MotionGenerator : public controller_interface::MultiInterfaceController<
   realtime_tools::RealtimePublisher<EndEffectorStateStamped>
       eef_task_publisher_;
   // motion primitive infor
-  realtime_tools::RealtimePublisher<MotionPrimitiveInfo>
-      mp_status_publisher_;
+  realtime_tools::RealtimePublisher<MotionPrimitiveInfo> mp_status_publisher_;
 
   // service for motion primitive command (including gain scheduling)
   ros::ServiceServer run_motion_primitive_service_;
-  bool runMotionPrimitive(RunMotionPrimitiveRequest &req,
-                          RunMotionPrimitiveResponse &res);
+  bool runMotionPrimitive(RunMotionPrimitiveRequest& req,
+                          RunMotionPrimitiveResponse& res);
 
   // service to reset controller
   ros::ServiceServer reset_controller_service_;
-  bool resetController(std_srvs::TriggerRequest &req,
-                       std_srvs::TriggerResponse &res);
+  bool resetController(std_srvs::TriggerRequest& req,
+                       std_srvs::TriggerResponse& res);
 
   // service to reset offset force
   ros::ServiceServer reset_offset_force_service_;
-  bool resetOffsetForce(std_srvs::TriggerRequest &req,
-                        std_srvs::TriggerResponse &res)
-  {
+  bool resetOffsetForce(std_srvs::TriggerRequest& req,
+                        std_srvs::TriggerResponse& res) {
     ROS_DEBUG("MotionGenerator: receive resetOffsetForce request");
     controller_->resetOffsetForce();
     return true;
@@ -126,9 +121,8 @@ class MotionGenerator : public controller_interface::MultiInterfaceController<
 
   // service to set reference joint for nullspace control
   ros::ServiceServer set_reference_joint_service_;
-  bool setReferenceJointNullspace(std_srvs::TriggerRequest &req,
-                                  std_srvs::TriggerResponse &res)
-  {
+  bool setReferenceJointNullspace(std_srvs::TriggerRequest& req,
+                                  std_srvs::TriggerResponse& res) {
     ROS_DEBUG("MotionGenerator: receive setReferenceJointNullspace request");
     controller_->setReferenceJointNullspace();
     return true;

@@ -1,8 +1,8 @@
 from franka_cartesian_controller import motion_generator
 
-mg = motion_generator.MotionGenerator(verbose="debug")
+robot = motion_generator.MotionGenerator(verbose="debug")
 
-mg.move_to_contact_request(
+robot.move_to_contact_request(
     direction=[0, 0, 1, 0, 0, 0],
     speed=0.005,
     max_duration=1,
