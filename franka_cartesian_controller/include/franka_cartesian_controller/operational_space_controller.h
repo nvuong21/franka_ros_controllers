@@ -37,6 +37,7 @@ class OperationalSpaceController
       velocity.setZero();
       Vector6d fK = Vector6d::Map(robot_state.K_F_ext_hat_K.data());
       force = transformation::transformSpatial(fK, quaternion);
+      // force = fK;
     }
     void setToCurrent(const franka::RobotState &robot_state, const Vector6d &f)
     {
@@ -135,7 +136,9 @@ class OperationalSpaceController
       Vector6d fK = readFtSensor();
       f_offset_ = transformation::transformSpatial(fK, quat);
       franka::RobotState robot_state = state_handle_->getRobotState();
-      f_offset_rs_ = Vector6d::Map(robot_state.K_F_ext_hat_K.data());
+      Vector6d fK_internal = Vector6d::Map(robot_state.K_F_ext_hat_K.data());
+      f_offset_rs_ = transformation::transformSpatial(fK_internal, quat);
+      // f_offset_rs_ = fK_internal;
     }
     else
     {
@@ -242,17 +245,27 @@ class OperationalSpaceController
   {
     eigen_utils::mapEigenToStdVector<Vector6d>(out, current_.force - f_offset_);
   }
-  Vector6d getInternalForceMeasure() { return f_rs_ - f_offset_rs_; }
+  Vector6d getInternalForceMeasure()
+  {
+    if (useForceTorqueSensor)
+      return f_rs_ - f_offset_rs_;
+    else
+      return getForceFeedback();
+  }
   void getInternalForceMeasure(std::vector<double> &out)
   {
-    eigen_utils::mapEigenToStdVector<Vector6d>(out, f_rs_ - f_offset_rs_);
+    if (useForceTorqueSensor)
+      eigen_utils::mapEigenToStdVector<Vector6d>(out, f_rs_ - f_offset_rs_);
+    else
+      getForceFeedback(out);
   }
 
   void getPositionControlError(std::vector<double> &out)
   {
     eigen_utils::mapEigenToStdVector<Vector6d>(out, error_);
   }
-  void getJointPosition (std::vector<double> &out){
+  void getJointPosition(std::vector<double> &out)
+  {
     eigen_utils::mapEigenToStdVector<Vector7d>(out, theta_);
   }
   Matrix6d getSelectionMatrix() { return S_; }

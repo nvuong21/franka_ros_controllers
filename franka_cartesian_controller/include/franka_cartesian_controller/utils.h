@@ -113,12 +113,11 @@ inline Vector3d quaternionDifference(Quaterniond current, Quaterniond target)
   return angleaxis_error.axis() * angleaxis_error.angle();
 }
 // transform spatial vectors (twist, wrench) to another frame
-inline Vector6d transformSpatial(const Vector6d &vecA,
-                                 const Quaterniond quatAinB)
+inline Vector6d transformSpatial(const Vector6d &vecA, const Quaterniond B_q_A)
 {
   Vector6d vecB;
-  vecB.head(3) = quatAinB * vecA.head(3);
-  vecB.tail(3) = quatAinB * vecA.tail(3);
+  vecB.head(3) = B_q_A * vecA.head(3);
+  vecB.tail(3) = B_q_A * vecA.tail(3);
   return vecB;
 }
 

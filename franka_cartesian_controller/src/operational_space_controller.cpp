@@ -146,13 +146,14 @@ void OperationalSpaceController::start()
     Quaterniond q;
     q = Tee.linear();
     f_offset_ = transformation::transformSpatial(readFtSensor(), q);
-
     desired_.setToCurrent(robot_state, f_offset_);
     current_.setToCurrent(robot_state, f_offset_);
-
+    // force reading internal
     Vector6d fK = Vector6d::Map(robot_state.K_F_ext_hat_K.data());
     f_offset_rs_ = transformation::transformSpatial(fK, q);
     f_rs_ = f_offset_rs_;
+    // f_offset_rs_ = fK;
+    // f_rs_ = fK;
   }
   else
   {
@@ -221,6 +222,7 @@ void OperationalSpaceController::updateState()
     Vector6d current_force_rs =
         transformation::transformSpatial(fK, current_.quaternion);
     f_rs_ = (1 - alpha_) * f_rs_ + alpha_ * current_force_rs;
+    // f_rs_ = (1 - alpha_) * f_rs_ + alpha_ * fK;
   }
   else
   {
