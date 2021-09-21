@@ -8,6 +8,13 @@
 
 ## installation
 
+- create a catkin workspace if you dont have one
+
+      mkdir -p catkin_ws/src && cd catkin_ws
+      catkin_init_workspace
+      catkin_make
+  this will throw an error. This is fine and you can proceed to the next step
+
 - clone this repo to the `src` folder of your `$CATKIN_WS`
 - install dependencies
 
@@ -42,7 +49,10 @@
 
 ## Usage
 
-- The simplest way to use this package is through the `motion_generator` class in `franka_cartesian_controller` package. Refer to the file `motion_generator.py` for the documentation and `move_to_pose_example.py` in the `script` folder of `franka_cartesian_controller` for an example
+- The simplest way to use this package is through the `MotionGenerator` class in `franka_cartesian_controller` package. Refer to the file `motion_generator.py` for the documentation and `move_to_pose_example.py` in the `script` folder of `franka_cartesian_controller` for an example
+- To run the above examples (or to use the package in general), start the controller by running
+
+      roslaunch franka_cartesian_controller motion_generator_ft.launch
 
 <!-- ### Files description
 

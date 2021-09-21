@@ -92,6 +92,7 @@ class MotionGenerator:
         self._robot_state = dict(
             t=None,
             F_T_EE=None,
+            q=None
         )
 
         # controller state subscriber

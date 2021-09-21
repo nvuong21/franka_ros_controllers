@@ -12,7 +12,7 @@ from franka_cartesian_controller.monitor import MotionGeneratorMonitor
 
 CONTACT_POSITION = np.array([0.538166, 0.00889556, 0.119288])
 CONTACT_TASK_FRAME_POSITION = np.array([0.538166, 0.00889556, 0.139288])
-CONTACT_TASK_FRAME_QUATERNION = common.IDENTITY_QUATERNION
+CONTACT_TASK_FRAME_QUATERNION = common.BASE_QUATERNION
 
 
 def quat_multiply(quaternion1, quaternion0):
@@ -60,7 +60,7 @@ def test_move_to_pose_msg():
         print(f"{e}")
 
     # test 1
-    msg = MoveToPoseParam(common.ZERO_POSITION, common.IDENTITY_QUATERNION)
+    msg = MoveToPoseParam(common.BASE_POSITION, common.IDENTITY_QUATERNION)
     print("TEST 1")
     print(msg)
 
