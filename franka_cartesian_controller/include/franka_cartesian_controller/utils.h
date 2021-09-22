@@ -1,6 +1,7 @@
 #pragma once
 
 #include <eigen3/Eigen/Dense>
+#include <vector>
 
 const double SMALL_NUMBER = 1e-6;
 const double SLIGHTLY_SMALL_NUMBER = 1e-3;
