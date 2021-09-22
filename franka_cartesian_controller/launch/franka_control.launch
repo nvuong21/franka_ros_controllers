@@ -11,7 +11,7 @@
   </include>
 
   <!-- change here, use modified franka_control_node -->
-  <node name="franka_control" pkg="franka_cartesian_controller" type="franka_control_node" output="screen" required="true">
+  <node name="franka_control" pkg="franka_cartesian_controller" type="franka_control_node_ft" output="screen" required="true">
     <rosparam command="load" file="$(find franka_control)/config/franka_control_node.yaml" />
     <param name="robot_ip" value="$(arg robot_ip)" />
   </node>

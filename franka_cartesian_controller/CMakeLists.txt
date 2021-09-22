@@ -102,21 +102,21 @@ install(FILES controller_plugin.xml
 )
 
 ## franka_control_node
-add_executable(franka_control_node
+add_executable(franka_control_node_ft
   src/franka_control_node.cpp
 )
 
-add_dependencies(franka_control_node
+add_dependencies(franka_control_node_ft
   ${${PROJECT_NAME}_EXPORTED_TARGETS}
   ${catkin_EXPORTED_TARGETS}
 )
 
-target_link_libraries(franka_control_node
+target_link_libraries(franka_control_node_ft
   ${Franka_LIBRARIES}
   ${catkin_LIBRARIES}
 )
 
-target_include_directories(franka_control_node SYSTEM PUBLIC
+target_include_directories(franka_control_node_ft SYSTEM PUBLIC
   ${Franka_INCLUDE_DIRS}
   ${catkin_INCLUDE_DIRS}
   include
