@@ -103,7 +103,7 @@ int main(int argc, char** argv) {
               // update force torque
               geometry_msgs::WrenchStamped data;
               netft->getData(data);
-              franka_control.update(data);
+              franka_control.updateFTSensor(data);
               // Reset controllers before starting a motion
               control_manager.update(now, period, true);
               franka_control.checkJointLimits();
@@ -111,7 +111,7 @@ int main(int argc, char** argv) {
             } else {
               geometry_msgs::WrenchStamped data;
               netft->getData(data);
-              franka_control.update(data);
+              franka_control.updateFTSensor(data);
               control_manager.update(now, period);
               franka_control.checkJointLimits();
               franka_control.enforceLimits(period);
