@@ -33,6 +33,11 @@
       cd $CATKIN_WS
       catkin_make -DCMAKE_BUILD_TYPE=Release -DFranka_DIR:PATH=/path/to/libfranka/build
 
+- finally run
+
+      source $CATKIN_WS/devel/setup.sh
+  you can also add this line to `.bashrc` to avoid repeat it every time.
+
 <!-- - recompile `geometry2` package for python3 (assume that you use `conda`)
 
       conda install catkin-pkg rospkg

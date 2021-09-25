@@ -60,9 +60,10 @@ int main(int argc, char** argv) {
 
   // Initialize robot state before loading any controller
   geometry_msgs::WrenchStamped data;
-  if (netft->waitForNewData()) {
+  if (franka_control.isConnectFT()){
+      if (netft->waitForNewData()) {
     netft->getData(data);
-  }
+  }}
   franka_control.update(robot.readOnce(), data);
 
   controller_manager::ControllerManager control_manager(&franka_control,
@@ -80,10 +81,11 @@ int main(int argc, char** argv) {
     // Wait until controller has been activated or error has been recovered
     while (!franka_control.controllerActive() || has_error) {
       // change here: update force torque sensor signal
+      if (franka_control.isConnectFT()) {
       geometry_msgs::WrenchStamped data;
       netft->getData(data);
+      }
       franka_control.update(robot.readOnce(), data);
-      // franka_control.update(robot.readOnce());
 
       ros::Time now = ros::Time::now();
       control_manager.update(now, now - last_time);
@@ -101,17 +103,22 @@ int main(int argc, char** argv) {
           [&](const ros::Time& now, const ros::Duration& period) {
             if (period.toSec() == 0.0) {
               // update force torque
+              if (franka_control.isConnectFT()){
               geometry_msgs::WrenchStamped data;
               netft->getData(data);
               franka_control.updateFTSensor(data);
+              }
               // Reset controllers before starting a motion
               control_manager.update(now, period, true);
               franka_control.checkJointLimits();
               franka_control.reset();
             } else {
+              if (franka_control.isConnectFT()){
               geometry_msgs::WrenchStamped data;
               netft->getData(data);
               franka_control.updateFTSensor(data);
+
+              }
               control_manager.update(now, period);
               franka_control.checkJointLimits();
               franka_control.enforceLimits(period);

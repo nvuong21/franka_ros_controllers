@@ -100,16 +100,22 @@ bool MotionGenerator::init(hardware_interface::RobotHW* robot_hw,
     ROS_INFO_STREAM(
         "Can't find ft sensor name, setting to default: " << ft_sensor_name);
   }
+  ROS_DEBUG("before ft interface");
   auto* ft_sensor_interface =
       robot_hw->get<hardware_interface::ForceTorqueSensorInterface>();
   if (ft_sensor_interface == nullptr) {
     ROS_INFO(
         "Can't force torque interface, using robot internal sensing instead");
-  } else {
+  } 
+  ROS_DEBUG("after ft interface");
+  try {
     ft_sensor_handle_ =
         std::make_shared<hardware_interface::ForceTorqueSensorHandle>(
             ft_sensor_interface->getHandle(ft_sensor_name));
     hasFtSensor = true;
+  }catch (hardware_interface::HardwareInterfaceException& ex) {
+    ROS_ERROR_STREAM("Exception getting model handle: " << ex.what());
+    return false;
   }
 
   // initialize controller
