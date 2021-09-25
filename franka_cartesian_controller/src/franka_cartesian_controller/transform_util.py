@@ -410,9 +410,9 @@ def mat2euler(rmat, axes="sxyz"):
     return vec((ax, ay, az))
 
 
-def pose2mat(pose):
+def pos_quat_to_transformation(pos, quat):
     """
-    Converts pose to homogeneous matrix.
+    Converts a pair of position and quaternion to transformation matrix
 
     Args:
         pose (2-tuple): a (pos, orn) tuple where pos is vec3 float cartesian, and
@@ -428,9 +428,9 @@ def pose2mat(pose):
     return homo_pose_mat
 
 
-def quat2mat(quaternion):
+def quat2rotation(quaternion):
     """
-    Converts given quaternion to matrix.
+    Converts given quaternion to rotation matrix.
 
     Args:
         quaternion (np.array): (w,x,y,z) vec4 float angles
@@ -951,7 +951,7 @@ def transform_spatial(v1, q21):
         v1 (list[6] or np.array(6)): spatial vector, can be twist or wrench
         q21 (list[4] or np.array(4)): quaternion defining the orientation
     """
-    R21 = quat2mat(q21)
+    R21 = quat2rotation(q21)
     R = np.block([[R21, np.zeros((3, 3))], [np.zeros((3, 3)), R21]])
     return R.dot(v1)
 
@@ -960,7 +960,7 @@ def similarity_transform(A1, q21):
     """Similarity transformation of a matrix from frame 1 to frame 2
     A2 = R21 * A1 * R12
     """
-    R21 = quat2mat(q21)
+    R21 = quat2rotation(q21)
     return R21.dot(A1.dot(R21.T))
 
 
@@ -982,15 +982,15 @@ def axis_angle(r, ref):
     return r
 
 
-def rotate_quat(q, vec):
-    """Rotate current orientation a distance vec
+def rotate_quat(q_A_in_B, vecB):
+    """rotate frame A about vecB
 
     Args:
         q (np.array): the quaternion expressing the orientation
         vec (np.array)
     """
-    qrel = axisangle2quat(vec)
-    return quat_multiply(qrel, q)
+    qrel = axisangle2quat(vecB)
+    return quat_multiply(qrel, q_A_in_B)
 
 
 def random_quaternion(q, theta):
@@ -1018,14 +1018,13 @@ def multiply_pose(pos1, quat1, pos2, quat2):
         pos2 = pos_A_in_B, quat2 = quat_A_in_B
 
     """
-    pose1 = pose2mat((pos1, quat1))
-    pose2 = pose2mat((pos2, quat2))
+    pose1 = pos_quat_to_transformation((pos1, quat1))
+    pose2 = pos_quat_to_transformation((pos2, quat2))
     pose_res = pose_in_A_to_pose_in_B(pose2, pose1)
     return mat2pose(pose_res)
 
 
 def pose_inverse(pos, quat):
-    rot = quat2mat(quat)
-    pose = pose2mat((pos, quat))
+    pose = pos_quat_to_transformation((pos, quat))
     pinv = pose_inv(pose)
     return mat2pose(pinv)
