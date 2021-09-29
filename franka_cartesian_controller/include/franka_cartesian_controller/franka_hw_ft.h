@@ -9,12 +9,16 @@
 #include <geometry_msgs/WrenchStamped.h>
 #include <hardware_interface/force_torque_sensor_interface.h>
 #include <netft_control/netft_rdt_driver.h>
+
 #include <iostream>
 
-namespace franka_hw {
-class FrankaHWForceTorqueSensor : public FrankaHW {
+namespace franka_hw
+{
+class FrankaHWForceTorqueSensor : public FrankaHW
+{
  public:
-  FrankaHWForceTorqueSensor() : FrankaHW() {
+  FrankaHWForceTorqueSensor() : FrankaHW()
+  {
     // Set initial values
     force_[0] = 0;
     force_[1] = 0;
@@ -22,41 +26,46 @@ class FrankaHWForceTorqueSensor : public FrankaHW {
     torque_[0] = 0;
     torque_[1] = 0;
     torque_[2] = 0;
-    isConnectFT_=false;
+    isConnectFT_ = false;
   }
 
   virtual ~FrankaHWForceTorqueSensor() {}
   // virtual bool initParameters(ros::NodeHandle& root_nh,
   //                   ros::NodeHandle& robot_hw_nh) override;
-  virtual void initROSInterfaces(ros::NodeHandle& robot_hw_nh) override {
+  virtual void initROSInterfaces(ros::NodeHandle& robot_hw_nh) override
+  {
     FrankaHW::initROSInterfaces(robot_hw_nh);
     setupForceTorqueSensorInterface(robot_hw_nh);
   }
 
   virtual void update(const franka::RobotState& robot_state,
-                      const geometry_msgs::WrenchStamped& data) {
+                      const geometry_msgs::WrenchStamped& data)
+  {
     FrankaHW::update(robot_state);
     // update force torque
     updateFTSensor(data);
   }
-  virtual void updateFTSensor(const geometry_msgs::WrenchStamped& data) {
-    if (isConnectFT_){
-    std::lock_guard<std::mutex> ros_lock(ft_mutex_);
-    force_[0] = data.wrench.force.x;
-    force_[1] = data.wrench.force.y;
-    force_[2] = data.wrench.force.z;
-    torque_[0] = data.wrench.torque.x;
-    torque_[1] = data.wrench.torque.y;
-    torque_[2] = data.wrench.torque.z;
+  virtual void updateFTSensor(const geometry_msgs::WrenchStamped& data)
+  {
+    if (isConnectFT_)
+    {
+      std::lock_guard<std::mutex> ros_lock(ft_mutex_);
+      force_[0] = data.wrench.force.x;
+      force_[1] = data.wrench.force.y;
+      force_[2] = data.wrench.force.z;
+      torque_[0] = data.wrench.torque.x;
+      torque_[1] = data.wrench.torque.y;
+      torque_[2] = data.wrench.torque.z;
     }
   }
 
   std::shared_ptr<netft_rdt_driver::NetFTRDTDriver> netft() { return netft_; }
 
-  bool isConnectFT() {return isConnectFT_;}
+  bool isConnectFT() { return isConnectFT_; }
 
  protected:
-  virtual void setupForceTorqueSensorInterface(ros::NodeHandle& robot_hw_nh) {
+  virtual void setupForceTorqueSensorInterface(ros::NodeHandle& robot_hw_nh)
+  {
     // Load configuration parameters
     double rate;
     std::string frame_id, ip_address, topic;
@@ -85,15 +94,18 @@ class FrankaHWForceTorqueSensor : public FrankaHW {
     registerInterface(&force_torque_sensor_interface_);
     ROS_INFO_NAMED("netft_ros_driver", "Loaded netft_ros_driver.");
 
-    try {
+    try
+    {
       netft_.reset(new netft_rdt_driver::NetFTRDTDriver(ip_address));
-      isConnectFT_=true;
-    } catch (...) {
+      isConnectFT_ = true;
+    }
+    catch (...)
+    {
       ROS_DEBUG(
           "Failed to connect to netft with IP address: %s. Please DOUBLE CHECK "
           "the connection with the sensor",
           ip_address.c_str());
-      netft_=nullptr;
+      netft_ = nullptr;
       return;
     }
   }

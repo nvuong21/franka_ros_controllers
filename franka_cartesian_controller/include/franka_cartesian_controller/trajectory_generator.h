@@ -4,7 +4,8 @@
 #include <eigen3/Eigen/Dense>
 #include <iostream>
 
-namespace trajectory_generator {
+namespace trajectory_generator
+{
 using Vector6d = Eigen::Matrix<double, 6, 1>;
 using Vector7d = Eigen::Matrix<double, 7, 1>;
 using Vector7i = Eigen::Matrix<int, 7, 1>;
@@ -18,7 +19,8 @@ using Quaterniond = Eigen::Quaterniond;
  * position. Adapted from: Wisama Khalil and Etienne Dombre. 2002. Modeling,
  * Identification and Control of Robots (Kogan Page Science Paper edition).
  */
-class Joint7DOFTrajectoryGenerator {
+class Joint7DOFTrajectoryGenerator
+{
  public:
   Joint7DOFTrajectoryGenerator();
   /**
@@ -35,14 +37,16 @@ class Joint7DOFTrajectoryGenerator {
   /*
    * Update goal of the motion generator and reset time
    */
-  void configure(const Eigen::Matrix<double, 7, 1>& q_goal) {
+  void configure(const Eigen::Matrix<double, 7, 1>& q_goal)
+  {
     q_goal_ = q_goal;
     time_ = 0.0;
   }
 
   void configure(const Eigen::Matrix<double, 7, 1>& q_goal,
                  const double& max_velocity_scale,
-                 const double& max_acceleration_scale) {
+                 const double& max_acceleration_scale)
+  {
     q_goal_ = q_goal;
     time_ = 0.0;
     dq_max_ = max_velocity_scale * franka_spec::JOINT_VELOCITY_LIMIT;
@@ -78,7 +82,8 @@ class Joint7DOFTrajectoryGenerator {
   Vector7d ddq_max_goal_;
 };
 
-class Point4DOFTrajectoryGenerator {
+class Point4DOFTrajectoryGenerator
+{
  public:
   Point4DOFTrajectoryGenerator();
   // bool update(Vector7d &out, const Vector4d &x_current, double period);
@@ -89,10 +94,9 @@ class Point4DOFTrajectoryGenerator {
   //   delta_q_ = q_goal - q_start;
   // }
 
-  void configure(const Vector4d& q_start,
-                 const Vector4d& q_goal,
-                 const Vector4d& max_velocity,
-                 const Vector4d& max_acceleration) {
+  void configure(const Vector4d& q_start, const Vector4d& q_goal,
+                 const Vector4d& max_velocity, const Vector4d& max_acceleration)
+  {
     q_start_ = q_start;
     q_goal_ = q_goal;
     delta_q_ = q_goal - q_start;
@@ -135,30 +139,27 @@ class Point4DOFTrajectoryGenerator {
 };
 
 // generator for postion and quaternion based pose trajectory
-class CartesianPoseTrajectoryGenerator {
+class CartesianPoseTrajectoryGenerator
+{
  public:
   CartesianPoseTrajectoryGenerator();
-  bool update(Vector3d& p_out,
-              Quaterniond& q_out,
-              const Vector3d& p_current,
-              const Quaterniond& q_current,
-              double period);
+  bool update(Vector3d& p_out, Quaterniond& q_out, const Vector3d& p_current,
+              const Quaterniond& q_current, double period);
 
-  void configure(const Vector3d& p_goal,
-                 const Quaterniond& q_goal,
+  void configure(const Vector3d& p_goal, const Quaterniond& q_goal,
                  const double& max_velocity_scale,
-                 const double& max_acceleration_scale) {
+                 const double& max_acceleration_scale)
+  {
     Vector6d max_velocity =
         max_velocity_scale * franka_spec::CARTESIAN_VELOCITY_LIMIT;
     Vector6d max_acceleration =
         max_acceleration_scale * franka_spec::CARTESIAN_ACCELERATION_LIMIT;
     configure(p_goal, q_goal, max_velocity, max_acceleration);
   }
-  void configure(const Vector3d& p_goal,
-                 const Quaterniond& q_goal,
-                 const double& linear_speed,
-                 const double& angular_speed,
-                 const double& max_acceleration_scale) {
+  void configure(const Vector3d& p_goal, const Quaterniond& q_goal,
+                 const double& linear_speed, const double& angular_speed,
+                 const double& max_acceleration_scale)
+  {
     Vector6d max_velocity;
     max_velocity << linear_speed, linear_speed, linear_speed, angular_speed,
         angular_speed, angular_speed;
@@ -166,27 +167,34 @@ class CartesianPoseTrajectoryGenerator {
         max_acceleration_scale * franka_spec::CARTESIAN_ACCELERATION_LIMIT;
     configure(p_goal, q_goal, max_velocity, max_acceleration);
   }
-  void configure(const Vector3d& p_goal,
-                 const Quaterniond& q_goal,
-                 Vector6d max_velocity,
-                 Vector6d max_acceleration) {
+  void configure(const Vector3d& p_goal, const Quaterniond& q_goal,
+                 Vector6d max_velocity, Vector6d max_acceleration)
+  {
     time_ = 0.0;
     p_goal_ = p_goal;
     q_goal_ = q_goal;
     // check velocity limit
-    for (size_t i = 0; i < 6; i++) {
-      if (max_velocity(i) > franka_spec::CARTESIAN_VELOCITY_LIMIT(i)) {
+    for (size_t i = 0; i < 6; i++)
+    {
+      if (max_velocity(i) > franka_spec::CARTESIAN_VELOCITY_LIMIT(i))
+      {
         max_velocity(i) = franka_spec::CARTESIAN_VELOCITY_LIMIT(i);
-      } else if (max_velocity(i) < -franka_spec::CARTESIAN_VELOCITY_LIMIT(i)) {
+      }
+      else if (max_velocity(i) < -franka_spec::CARTESIAN_VELOCITY_LIMIT(i))
+      {
         max_velocity(i) = -franka_spec::CARTESIAN_VELOCITY_LIMIT(i);
       }
     }
     // check acceleration limit
-    for (size_t i = 0; i < 6; i++) {
-      if (max_acceleration(i) > franka_spec::CARTESIAN_ACCELERATION_LIMIT(i)) {
+    for (size_t i = 0; i < 6; i++)
+    {
+      if (max_acceleration(i) > franka_spec::CARTESIAN_ACCELERATION_LIMIT(i))
+      {
         max_acceleration(i) = franka_spec::CARTESIAN_ACCELERATION_LIMIT(i);
-      } else if (max_acceleration(i) <
-                 -franka_spec::CARTESIAN_ACCELERATION_LIMIT(i)) {
+      }
+      else if (max_acceleration(i) <
+               -franka_spec::CARTESIAN_ACCELERATION_LIMIT(i))
+      {
         max_acceleration(i) = -franka_spec::CARTESIAN_ACCELERATION_LIMIT(i);
       }
     }

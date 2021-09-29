@@ -1,9 +1,12 @@
 #include <franka_cartesian_controller/motion_primitives.h>
 
-namespace motion_primitive {
+namespace motion_primitive
+{
 // ---- MOVE TO POSE
-Vector7d MoveToPose::step(double timestep) {
-  if (motion_time_ == 0.0) {
+Vector7d MoveToPose::step(double timestep)
+{
+  if (motion_time_ == 0.0)
+  {
     planMotion();
   }
   motion_time_ += timestep;
@@ -16,10 +19,13 @@ Vector7d MoveToPose::step(double timestep) {
   orientation_error = transformation::quaternionDifference(
       controller_->getOrientationFeedback(), target_quat_);
 
-  if (motion_time_ > max_duration_) {
+  if (motion_time_ > max_duration_)
+  {
     status_ = MotionPrimitiveStatus::FAIL;
-  } else if (is_trajectory_end_ && position_error.norm() < kPositionFinished &&
-             orientation_error.norm() < kOrientationFinished) {
+  }
+  else if (is_trajectory_end_ && position_error.norm() < kPositionFinished &&
+           orientation_error.norm() < kOrientationFinished)
+  {
     status_ = MotionPrimitiveStatus::SUCCESS;
   }
   // else
@@ -36,11 +42,14 @@ Vector7d MoveToPose::step(double timestep) {
   Vector7d tau_cmd;
   Vector3d pd;
   Quaterniond qd;
-  if (status_ == MotionPrimitiveStatus::EXECUTING) {
+  if (status_ == MotionPrimitiveStatus::EXECUTING)
+  {
     is_trajectory_end_ =
         traj_gen_.update(pd, qd, controller_->getPositionCommand(),
                          controller_->getOrientationCommand(), timestep);
-  } else {
+  }
+  else
+  {
     pd = controller_->getPositionCommand();
     qd = controller_->getOrientationCommand();
     termination_time_.set(motion_time_);
@@ -51,12 +60,10 @@ Vector7d MoveToPose::step(double timestep) {
 }
 
 void MoveToPose::setParam(Vector3d target_pos_task,
-                          Quaterniond target_quat_task,
-                          double linear_speed,
-                          double rotation_speed,
-                          double max_duration,
-                          Vector3d task_frame_pos,
-                          Quaterniond task_frame_quat) {
+                          Quaterniond target_quat_task, double linear_speed,
+                          double rotation_speed, double max_duration,
+                          Vector3d task_frame_pos, Quaterniond task_frame_quat)
+{
   ROS_DEBUG("MoveToPose: set parameters for motion");
   resetTimeAndStatus();
 
@@ -74,13 +81,15 @@ void MoveToPose::setParam(Vector3d target_pos_task,
   // ROS_DEBUG_STREAM("rotation_speed" << std::endl << rotation_speed);
 }
 
-void MoveToPose::planMotion() {
+void MoveToPose::planMotion()
+{
   MotionPrimitiveBase::planMotion();
   ROS_DEBUG("MoveToPose: planned for motion");
 }
 
 // ---- MOVE TO CONTACT
-Vector7d MoveToContact::step(double timestep) {
+Vector7d MoveToContact::step(double timestep)
+{
   // ROS_DEBUG_STREAM_ONCE("S after" << std::endl << S_);
   // ROS_DEBUG_STREAM_ONCE("direction after" << std::endl << direction_);
   // ROS_DEBUG_STREAM_ONCE("speed after" << std::endl << speed_);
@@ -89,7 +98,8 @@ Vector7d MoveToContact::step(double timestep) {
   // ROS_DEBUG_STREAM_ONCE("task_frame_pos after" << std::endl <<
   // task_frame_pos_); ROS_DEBUG_STREAM_ONCE("task_frame_quat after" <<
   // std::endl << task_frame_quat_.coeffs());
-  if (motion_time_ == 0.0) {
+  if (motion_time_ == 0.0)
+  {
     planMotion();
   }
   motion_time_ += timestep;
@@ -97,9 +107,12 @@ Vector7d MoveToContact::step(double timestep) {
   controller_->updateState();
   double f_proj = controller_->getForceFeedback().dot(direction_);
   ROS_DEBUG_STREAM_THROTTLE(0.5, "f_proj " << f_proj);
-  if (motion_time_ > max_duration_) {
+  if (motion_time_ > max_duration_)
+  {
     status_ = MotionPrimitiveStatus::FAIL;
-  } else if (f_proj > force_thresh_) {
+  }
+  else if (f_proj > force_thresh_)
+  {
     status_ = MotionPrimitiveStatus::SUCCESS;
   }
   // else
@@ -111,9 +124,12 @@ Vector7d MoveToContact::step(double timestep) {
   // calculate tau cmd
   Vector7d tau_cmd;
   Vector6d vd;
-  if (status_ == MotionPrimitiveStatus::EXECUTING) {
+  if (status_ == MotionPrimitiveStatus::EXECUTING)
+  {
     vd = speed_ * direction_;
-  } else {
+  }
+  else
+  {
     vd.setZero();
     termination_time_.set(motion_time_);
   }
@@ -149,12 +165,11 @@ Vector7d MoveToContact::step(double timestep) {
 }
 
 void MoveToContact::setParam(Vector6d direction_task,
-                             Vector6d target_force_task,
-                             double speed,
-                             double force_thresh,
-                             double max_duration,
+                             Vector6d target_force_task, double speed,
+                             double force_thresh, double max_duration,
                              Vector3d task_frame_pos,
-                             Quaterniond task_frame_quat) {
+                             Quaterniond task_frame_quat)
+{
   ROS_DEBUG("MoveToContact: set parameters for motion");
   resetTimeAndStatus();
   speed_ = speed;
@@ -186,7 +201,8 @@ void MoveToContact::setParam(Vector6d direction_task,
   // task_frame_quat_.coeffs());
 }
 
-void MoveToContact::planMotion() {
+void MoveToContact::planMotion()
+{
   ROS_DEBUG("MoveToContact: planned for motion");
   MotionPrimitiveBase::planMotion();
   pd_ = controller_->getPositionCommand();
@@ -196,8 +212,10 @@ void MoveToContact::planMotion() {
 }
 
 // ---- MOVE FIXED DISTANCE
-Vector7d MoveFixedDistance::step(double timestep) {
-  if (motion_time_ == 0.0) {
+Vector7d MoveFixedDistance::step(double timestep)
+{
+  if (motion_time_ == 0.0)
+  {
     planMotion();
   }
   motion_time_ += timestep;
@@ -210,9 +228,12 @@ Vector7d MoveFixedDistance::step(double timestep) {
   error.tail(3) = transformation::quaternionDifference(
       q0_, controller_->getOrientationFeedback());
   double distance = error.dot(direction_);
-  if (std::abs(distance) > target_distance_) {
+  if (std::abs(distance) > target_distance_)
+  {
     status_ = MotionPrimitiveStatus::SUCCESS;
-  } else if (isForceViolated || motion_time_ > expected_time_ + 0.2) {
+  }
+  else if (isForceViolated || motion_time_ > expected_time_ + 0.2)
+  {
     status_ = MotionPrimitiveStatus::FAIL;
   }
   // else
@@ -223,9 +244,12 @@ Vector7d MoveFixedDistance::step(double timestep) {
   // calculate tau cmd
   Vector7d tau_cmd;
   Vector6d vd;
-  if (status_ == MotionPrimitiveStatus::EXECUTING) {
+  if (status_ == MotionPrimitiveStatus::EXECUTING)
+  {
     vd = speed_ * direction_;
-  } else {
+  }
+  else
+  {
     vd.setZero();
     termination_time_.set(motion_time_);
   }
@@ -260,11 +284,11 @@ Vector7d MoveFixedDistance::step(double timestep) {
 }
 
 void MoveFixedDistance::setParam(Vector6d direction_task,
-                                 Vector6d target_force_task,
-                                 double speed,
+                                 Vector6d target_force_task, double speed,
                                  double target_distance,
                                  Vector3d task_frame_pos,
-                                 Quaterniond task_frame_quat) {
+                                 Quaterniond task_frame_quat)
+{
   ROS_DEBUG("MoveFixedDistance: set parameters for motion");
   resetTimeAndStatus();
   speed_ = speed;
@@ -296,7 +320,8 @@ void MoveFixedDistance::setParam(Vector6d direction_task,
   // task_frame_quat_.coeffs());
 }
 
-void MoveFixedDistance::planMotion() {
+void MoveFixedDistance::planMotion()
+{
   ROS_DEBUG("MoveFixedDistance: planned for motion");
   MotionPrimitiveBase::planMotion();
   pd_ = controller_->getPositionCommand();
@@ -308,19 +333,26 @@ void MoveFixedDistance::planMotion() {
 }
 
 // ---- INSERT
-Vector7d InsertByAdmittance::step(double timestep) {
-  if (motion_time_ == 0.0) {
+Vector7d InsertByAdmittance::step(double timestep)
+{
+  if (motion_time_ == 0.0)
+  {
     planMotion();
   }
   controller_->updateState();
   motion_time_ += timestep;
   // update motion status
-  if (motion_time_ > max_duration_) {
+  if (motion_time_ > max_duration_)
+  {
     status_ = MotionPrimitiveStatus::FAIL;
-  } else if ((controller_->getPositionFeedback() - target_pos_).norm() <
-             kGoalThresh) {
+  }
+  else if ((controller_->getPositionFeedback() - target_pos_).norm() <
+           kGoalThresh)
+  {
     status_ = MotionPrimitiveStatus::SUCCESS;
-  } else {
+  }
+  else
+  {
     status_ = MotionPrimitiveStatus::EXECUTING;
   }
 
@@ -328,19 +360,26 @@ Vector7d InsertByAdmittance::step(double timestep) {
   Vector7d tau_cmd;
   Vector6d vd;
   // wait for controller gain to settle
-  if (status_ == MotionPrimitiveStatus::EXECUTING && motion_time_ > 0.3) {
+  if (status_ == MotionPrimitiveStatus::EXECUTING && motion_time_ > 0.3)
+  {
     vd = -admittance_matrix_ * controller_->getForceFeedback();
     // check velocity limit
-    for (size_t i = 0; i < 6; i++) {
+    for (size_t i = 0; i < 6; i++)
+    {
       double max_vel =
           franka_spec::CARTESIAN_VELOCITY_LIMIT(i) * kVelocityLimitFraction;
-      if (vd(i) > max_vel) {
+      if (vd(i) > max_vel)
+      {
         vd(i) = max_vel;
-      } else if (vd(i) < -max_vel) {
+      }
+      else if (vd(i) < -max_vel)
+      {
         vd(i) = -max_vel;
       }
     }
-  } else {
+  }
+  else
+  {
     vd.setZero();
     if (motion_time_ > 0.3)
       termination_time_.set(motion_time_);
@@ -368,7 +407,8 @@ void InsertByAdmittance::setParam(Vector6d admittance_gain,
                                   Vector6d target_force_task,
                                   Vector3d task_frame_pos,
                                   Quaterniond task_frame_quat,
-                                  double max_duration) {
+                                  double max_duration)
+{
   ROS_DEBUG("InsertByAdmittance: set parameters for motion");
   resetTimeAndStatus();
   admittance_matrix_ = Eigen::DiagonalMatrix<double, 6>(admittance_gain);
@@ -393,7 +433,8 @@ void InsertByAdmittance::setParam(Vector6d admittance_gain,
   // ROS_DEBUG_STREAM("force_thresh" << std::endl << force_thresh_);
 }
 
-void InsertByAdmittance::planMotion() {
+void InsertByAdmittance::planMotion()
+{
   ROS_DEBUG("InsertByAdmittance: planned for motion");
   MotionPrimitiveBase::planMotion();
 

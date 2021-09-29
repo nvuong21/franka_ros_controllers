@@ -14,10 +14,13 @@
 // matrix to define
 //        which degree of freedom that perform motion control
 // output: joint torque
-class OperationalSpaceController {
+class OperationalSpaceController
+{
  public:
-  struct EndEffectorState {
-    EndEffectorState() {
+  struct EndEffectorState
+  {
+    EndEffectorState()
+    {
       position.setZero();
       quaternion.setIdentity();
       euler_angles.setZero();
@@ -25,7 +28,8 @@ class OperationalSpaceController {
       force.setZero();
     }
 
-    void setToCurrent(const franka::RobotState& robot_state) {
+    void setToCurrent(const franka::RobotState& robot_state)
+    {
       Eigen::Affine3d Tee(Eigen::Matrix4d::Map(robot_state.O_T_EE.data()));
       position = Tee.translation();
       quaternion = Tee.linear();
@@ -35,8 +39,8 @@ class OperationalSpaceController {
       force = transformation::transformSpatial(fK, quaternion);
       // force = fK;
     }
-    void setToCurrent(const franka::RobotState& robot_state,
-                      const Vector6d& f) {
+    void setToCurrent(const franka::RobotState& robot_state, const Vector6d& f)
+    {
       Eigen::Affine3d Tee(Eigen::Matrix4d::Map(robot_state.O_T_EE.data()));
       position = Tee.translation();
       quaternion = Tee.linear();
@@ -54,10 +58,9 @@ class OperationalSpaceController {
   // constructor
   OperationalSpaceController(
       std::shared_ptr<franka_hw::FrankaStateHandle> state_handle,
-      std::shared_ptr<franka_hw::FrankaModelHandle> model_handle,
-      Vector6d kp,
-      double damping_ratio,
-      Vector7d kp_nullspace) {
+      std::shared_ptr<franka_hw::FrankaModelHandle> model_handle, Vector6d kp,
+      double damping_ratio, Vector7d kp_nullspace)
+  {
     state_handle_ = state_handle;
     model_handle_ = model_handle;
     // set gain
@@ -93,14 +96,10 @@ class OperationalSpaceController {
       std::shared_ptr<franka_hw::FrankaModelHandle> model_handle,
       std::shared_ptr<hardware_interface::ForceTorqueSensorHandle>
           ft_sensor_handle,
-      Vector6d kp,
-      double damping_ratio,
-      Vector7d kp_nullspace)
-      : OperationalSpaceController(state_handle,
-                                   model_handle,
-                                   kp,
-                                   damping_ratio,
-                                   kp_nullspace) {
+      Vector6d kp, double damping_ratio, Vector7d kp_nullspace)
+      : OperationalSpaceController(state_handle, model_handle, kp,
+                                   damping_ratio, kp_nullspace)
+  {
     ft_sensor_handle_ = ft_sensor_handle;
     useForceTorqueSensor = true;
   }
@@ -108,18 +107,17 @@ class OperationalSpaceController {
   ~OperationalSpaceController() {}
 
   // compute joint torque output from input
-  Vector7d forward(const Vector3d& pd,
-                   const Quaterniond& qd,
+  Vector7d forward(const Vector3d& pd, const Quaterniond& qd,
                    const Vector6d& vd = Vector6d::Zero(),
                    const Vector6d& fd = Vector6d::Zero(),
                    const Matrix6d& Sd = Matrix6d::Identity());
   // update state is separated from forward because one may need to
   // update state, calculate other stuffs, then forward controller
-  Vector7d updateAndForward(const Vector3d& pd,
-                            const Quaterniond& qd,
+  Vector7d updateAndForward(const Vector3d& pd, const Quaterniond& qd,
                             const Vector6d& vd = Vector6d::Zero(),
                             const Vector6d& fd = Vector6d::Zero(),
-                            const Matrix6d& Sd = Matrix6d::Identity()) {
+                            const Matrix6d& Sd = Matrix6d::Identity())
+  {
     updateState();
     return forward(pd, qd, vd, fd, Sd);
   }
@@ -127,12 +125,14 @@ class OperationalSpaceController {
   // set start controller
   void start();
   void stop() { isRunning = false; }
-  void resetOffsetForce() {
+  void resetOffsetForce()
+  {
     franka::RobotState robot_state = state_handle_->getRobotState();
     Eigen::Affine3d Tee(Eigen::Matrix4d::Map(robot_state.O_T_EE.data()));
     Quaterniond quat;
     quat = Tee.linear();
-    if (useForceTorqueSensor) {
+    if (useForceTorqueSensor)
+    {
       Vector6d fK = readFtSensor();
       f_offset_ = transformation::transformSpatial(fK, quat);
       franka::RobotState robot_state = state_handle_->getRobotState();
@@ -147,7 +147,8 @@ class OperationalSpaceController {
     }
     current_.force = f_offset_;
   }
-  Vector6d readFtSensor() {
+  Vector6d readFtSensor()
+  {
     Vector6d force;
     force.head(3) = Vector3d::Map(ft_sensor_handle_->getForce());
     force.tail(3) = Vector3d::Map(ft_sensor_handle_->getTorque());
@@ -161,14 +162,16 @@ class OperationalSpaceController {
   // setters
   void setGain(const Vector6d& kp) { setGain(kp, 1.0); }
 
-  void setGain(const Vector6d& kp, const double& damping_ratio) {
+  void setGain(const Vector6d& kp, const double& damping_ratio)
+  {
     // set Kp_ as type diagonal matrix and remove setIdentity
     damping_ratio_ = damping_ratio;
     Kp_target_ = Eigen::DiagonalMatrix<double, 6>(kp);
     Kd_target_ = 2 * damping_ratio * Kp_target_.cwiseSqrt();
   }
 
-  void setReferenceJointNullspace() {
+  void setReferenceJointNullspace()
+  {
     franka::RobotState state = state_handle_->getRobotState();
     theta_reference_ = Vector7d::Map(state.q.data());
   }
@@ -178,12 +181,14 @@ class OperationalSpaceController {
   double getDampingRatio() { return damping_ratio_; }
 
   Vector3d getPositionCommand() { return pc_; }
-  void getPositionCommand(std::vector<double>& out) {
+  void getPositionCommand(std::vector<double>& out)
+  {
     eigen_utils::mapEigenToStdVector<Vector3d>(out, pc_);
   }
 
   Quaterniond getOrientationCommand() { return qc_; }
-  void getOrientationCommand(std::vector<double>& out) {
+  void getOrientationCommand(std::vector<double>& out)
+  {
     std::vector<double> qvec;
     qvec.push_back(qc_.w());
     qvec.push_back(qc_.x());
@@ -191,27 +196,32 @@ class OperationalSpaceController {
     qvec.push_back(qc_.z());
     out = qvec;
   }
-  void getEulerAnglesCommand(std::vector<double>& out) {
+  void getEulerAnglesCommand(std::vector<double>& out)
+  {
     eigen_utils::mapEigenToStdVector<Vector3d>(out, desired_.euler_angles);
   }
 
   Vector6d getVelocityCommand() { return desired_.velocity; }
-  void getVelocityCommand(std::vector<double>& out) {
+  void getVelocityCommand(std::vector<double>& out)
+  {
     eigen_utils::mapEigenToStdVector<Vector6d>(out, desired_.velocity);
   }
 
   Vector6d getForceCommand() { return desired_.force; }
-  void getForceCommand(std::vector<double>& out) {
+  void getForceCommand(std::vector<double>& out)
+  {
     eigen_utils::mapEigenToStdVector<Vector6d>(out, desired_.force);
   }
 
   Vector3d getPositionFeedback() { return current_.position; }
-  void getPositionFeedback(std::vector<double>& out) {
+  void getPositionFeedback(std::vector<double>& out)
+  {
     eigen_utils::mapEigenToStdVector<Vector3d>(out, current_.position);
   }
 
   Quaterniond getOrientationFeedback() { return current_.quaternion; }
-  void getOrientationFeedback(std::vector<double>& out) {
+  void getOrientationFeedback(std::vector<double>& out)
+  {
     std::vector<double> qvec;
     qvec.push_back(current_.quaternion.w());
     qvec.push_back(current_.quaternion.x());
@@ -219,17 +229,20 @@ class OperationalSpaceController {
     qvec.push_back(current_.quaternion.z());
     out = qvec;
   }
-  void getEulerAnglesFeedback(std::vector<double>& out) {
+  void getEulerAnglesFeedback(std::vector<double>& out)
+  {
     eigen_utils::mapEigenToStdVector<Vector3d>(out, current_.euler_angles);
   }
 
   Vector6d getVelocityFeedback() { return current_.velocity; }
-  void getVelocityFeedback(std::vector<double>& out) {
+  void getVelocityFeedback(std::vector<double>& out)
+  {
     eigen_utils::mapEigenToStdVector<Vector6d>(out, current_.velocity);
   }
 
   Vector6d getForceFeedback() { return current_.force - f_offset_; }
-  void getForceFeedback(std::vector<double>& out) {
+  void getForceFeedback(std::vector<double>& out)
+  {
     eigen_utils::mapEigenToStdVector<Vector6d>(out, current_.force - f_offset_);
   }
   Vector6d getInternalForceMeasure()
@@ -239,7 +252,7 @@ class OperationalSpaceController {
     else
       return getForceFeedback();
   }
-  void getInternalForceMeasure(std::vector<double> &out)
+  void getInternalForceMeasure(std::vector<double>& out)
   {
     if (useForceTorqueSensor)
       eigen_utils::mapEigenToStdVector<Vector6d>(out, f_rs_ - f_offset_rs_);
@@ -247,15 +260,18 @@ class OperationalSpaceController {
       getForceFeedback(out);
   }
 
-  void getPositionControlError(std::vector<double>& out) {
+  void getPositionControlError(std::vector<double>& out)
+  {
     eigen_utils::mapEigenToStdVector<Vector6d>(out, error_);
   }
-  void getJointPosition(std::vector<double>& out) {
+  void getJointPosition(std::vector<double>& out)
+  {
     eigen_utils::mapEigenToStdVector<Vector7d>(out, theta_);
   }
   Matrix6d getSelectionMatrix() { return S_; }
 
-  Vector7d getPrevTauCmd() {
+  Vector7d getPrevTauCmd()
+  {
     franka::RobotState robot_state = state_handle_->getRobotState();
     Vector7d prev_tau_cmd(Vector7d::Map(robot_state.tau_J_d.data()));
     return prev_tau_cmd;

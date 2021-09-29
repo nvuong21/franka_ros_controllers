@@ -3,21 +3,25 @@
 #include <franka_cartesian_controller/ros_motion_generator.h>
 #include <pluginlib/class_list_macros.h>
 
-namespace franka_cartesian_controller {
+namespace franka_cartesian_controller
+{
 using Param = MotionPrimitiveParam;
 
 bool MotionGenerator::init(hardware_interface::RobotHW* robot_hw,
                            ros::NodeHandle& root_nh,
-                           ros::NodeHandle& controller_nh) {
+                           ros::NodeHandle& controller_nh)
+{
   // Read .yaml parameters
   std::string arm_id;
-  if (!controller_nh.getParam("arm_id", arm_id)) {
+  if (!controller_nh.getParam("arm_id", arm_id))
+  {
     ROS_INFO("Could not read parameter arm_id, setting to panda");
     arm_id = "panda";
   }
 
   std::vector<std::string> joint_names;
-  if (!controller_nh.getParam("joint_names", joint_names)) {
+  if (!controller_nh.getParam("joint_names", joint_names))
+  {
     ROS_ERROR("Could not read joint names");
     return false;
   }
@@ -25,16 +29,19 @@ bool MotionGenerator::init(hardware_interface::RobotHW* robot_hw,
   // default controller gain
   std::vector<double> kp_std, kp_nullspace_std;
   double damping_ratio;
-  if (!controller_nh.getParam("gain/stiffness", kp_std)) {
+  if (!controller_nh.getParam("gain/stiffness", kp_std))
+  {
     ROS_ERROR("Could not read stiffness value");
     return false;
   }
-  if (!controller_nh.getParam("gain/damping_ratio", damping_ratio)) {
+  if (!controller_nh.getParam("gain/damping_ratio", damping_ratio))
+  {
     ROS_INFO("Could not read damping ratio value, setting to default value 1");
     damping_ratio = 1.;
   }
   Vector6d kp = Vector6d::Map(kp_std.data());
-  if (!controller_nh.getParam("gain/nullspace_stiffness", kp_nullspace_std)) {
+  if (!controller_nh.getParam("gain/nullspace_stiffness", kp_nullspace_std))
+  {
     ROS_ERROR("Could not read nullspace stiffness value");
     return false;
   }
@@ -42,7 +49,8 @@ bool MotionGenerator::init(hardware_interface::RobotHW* robot_hw,
 
   // publish rate
   double rate;
-  if (!controller_nh.getParam("publish_rate", rate)) {
+  if (!controller_nh.getParam("publish_rate", rate))
+  {
     ROS_INFO("Could not read publish rate, setting to default 500Hz");
     rate = 500;
   }
@@ -51,42 +59,55 @@ bool MotionGenerator::init(hardware_interface::RobotHW* robot_hw,
   // joint handles
   auto* effort_joint_interface =
       robot_hw->get<hardware_interface::EffortJointInterface>();
-  if (effort_joint_interface == nullptr) {
+  if (effort_joint_interface == nullptr)
+  {
     ROS_ERROR_STREAM("Error getting joint interface");
     return false;
   }
-  for (size_t i = 0; i < 7; i++) {
-    try {
+  for (size_t i = 0; i < 7; i++)
+  {
+    try
+    {
       joint_handles_.push_back(
           effort_joint_interface->getHandle(joint_names[i]));
-    } catch (hardware_interface::HardwareInterfaceException& ex) {
+    }
+    catch (hardware_interface::HardwareInterfaceException& ex)
+    {
       ROS_ERROR_STREAM("Exception getting model handle: " << ex.what());
       return false;
     }
   }
   // state interface
   auto* state_interface = robot_hw->get<franka_hw::FrankaStateInterface>();
-  if (state_interface == nullptr) {
+  if (state_interface == nullptr)
+  {
     ROS_ERROR_STREAM("Error getting state interface");
     return false;
   }
-  try {
+  try
+  {
     state_handle_ = std::make_shared<franka_hw::FrankaStateHandle>(
         state_interface->getHandle(arm_id + "_robot"));
-  } catch (hardware_interface::HardwareInterfaceException& ex) {
+  }
+  catch (hardware_interface::HardwareInterfaceException& ex)
+  {
     ROS_ERROR_STREAM("Exception getting state handle: " << ex.what());
     return false;
   }
   // model interface
   auto* model_interface = robot_hw->get<franka_hw::FrankaModelInterface>();
-  if (model_interface == nullptr) {
+  if (model_interface == nullptr)
+  {
     ROS_ERROR_STREAM("Error getting model interface");
     return false;
   }
-  try {
+  try
+  {
     model_handle_ = std::make_shared<franka_hw::FrankaModelHandle>(
         model_interface->getHandle(arm_id + "_model"));
-  } catch (hardware_interface::HardwareInterfaceException& ex) {
+  }
+  catch (hardware_interface::HardwareInterfaceException& ex)
+  {
     ROS_ERROR_STREAM("Exception getting model handle: " << ex.what());
     return false;
   }
@@ -96,34 +117,42 @@ bool MotionGenerator::init(hardware_interface::RobotHW* robot_hw,
   // get force torque sensor name
   std::string ft_sensor_name = "raw";
   if (!root_nh.getParam("/franka_control/force_torque_sensor/topic",
-                        ft_sensor_name)) {
+                        ft_sensor_name))
+  {
     ROS_INFO_STREAM(
         "Can't find ft sensor name, setting to default: " << ft_sensor_name);
   }
   ROS_DEBUG("before ft interface");
   auto* ft_sensor_interface =
       robot_hw->get<hardware_interface::ForceTorqueSensorInterface>();
-  if (ft_sensor_interface == nullptr) {
+  if (ft_sensor_interface == nullptr)
+  {
     ROS_INFO(
         "Can't force torque interface, using robot internal sensing instead");
-  } 
+  }
   ROS_DEBUG("after ft interface");
-  try {
+  try
+  {
     ft_sensor_handle_ =
         std::make_shared<hardware_interface::ForceTorqueSensorHandle>(
             ft_sensor_interface->getHandle(ft_sensor_name));
     hasFtSensor = true;
-  }catch (hardware_interface::HardwareInterfaceException& ex) {
+  }
+  catch (hardware_interface::HardwareInterfaceException& ex)
+  {
     ROS_ERROR_STREAM("Exception getting model handle: " << ex.what());
     return false;
   }
 
   // initialize controller
-  if (hasFtSensor) {
+  if (hasFtSensor)
+  {
     controller_ = std::make_shared<OperationalSpaceController>(
         state_handle_, model_handle_, ft_sensor_handle_, kp, damping_ratio,
         kp_nullspace);
-  } else {
+  }
+  else
+  {
     controller_ = std::make_shared<OperationalSpaceController>(
         state_handle_, model_handle_, kp, damping_ratio, kp_nullspace);
   }
@@ -148,7 +177,8 @@ bool MotionGenerator::init(hardware_interface::RobotHW* robot_hw,
   // subscriber
   return true;
 }
-void MotionGenerator::starting(const ros::Time& time) {
+void MotionGenerator::starting(const ros::Time& time)
+{
   // update time data
   TimeData time_data;
   time_data.time = time;
@@ -163,8 +193,8 @@ void MotionGenerator::starting(const ros::Time& time) {
   //
   motion_primitive_status_ = MotionPrimitiveStatus::SUCCESS;
 }
-void MotionGenerator::update(const ros::Time& time,
-                             const ros::Duration& period) {
+void MotionGenerator::update(const ros::Time& time, const ros::Duration& period)
+{
   // get curretn motion primtive
   curr_motion_box_.get(curr_motion_ptr_);
 
@@ -188,7 +218,8 @@ void MotionGenerator::update(const ros::Time& time,
   motion_primitive_status_ = curr_motion_ptr_->getMotionStatus();
 
   // write to hardware
-  for (size_t i = 0; i < 7; i++) {
+  for (size_t i = 0; i < 7; i++)
+  {
     joint_handles_[i].setCommand(tau_cmd(i));
   }
 
@@ -200,7 +231,8 @@ void MotionGenerator::update(const ros::Time& time,
   ROS_DEBUG_STREAM_THROTTLE(1, "Period " << period.toSec());
 }
 
-void MotionGenerator::setHoldMotionPrimitive() {
+void MotionGenerator::setHoldMotionPrimitive()
+{
   motion_primitive::MoveToPose motion(controller_);
 
   // set target to current robot state
@@ -215,7 +247,8 @@ void MotionGenerator::setHoldMotionPrimitive() {
   curr_motion_box_.set(hold_motion_ptr_);
 }
 
-void MotionGenerator::publish() {
+void MotionGenerator::publish()
+{
   // calculate eef state in task frame
   Vector3d task_frame_pos;
   Quaterniond task_frame_quat;
@@ -250,7 +283,8 @@ void MotionGenerator::publish() {
   // {
 
   // }
-  if (controller_state_publisher_.trylock()) {
+  if (controller_state_publisher_.trylock())
+  {
     auto& msg = controller_state_publisher_.msg_;
     msg.header.stamp = time_data_.readFromRT()->time;
     msg.uptime = time_data_.readFromRT()->uptime.toSec();
@@ -269,7 +303,8 @@ void MotionGenerator::publish() {
     controller_->getJointPosition(msg.joint_position);
     controller_state_publisher_.unlockAndPublish();
   }
-  if (eef_task_publisher_.trylock()) {
+  if (eef_task_publisher_.trylock())
+  {
     auto& msg = eef_task_publisher_.msg_;
     msg.header.stamp = time_data_.readFromNonRT()->time;
     msg.uptime = time_data_.readFromRT()->uptime.toSec();
@@ -290,7 +325,8 @@ void MotionGenerator::publish() {
     eigen_utils::mapEigenToStdVector<Vector3d>(msg.state.euler_angles, eat);
     eef_task_publisher_.unlockAndPublish();
   }
-  if (mp_status_publisher_.trylock()) {
+  if (mp_status_publisher_.trylock())
+  {
     auto& msg = mp_status_publisher_.msg_;
     msg.header.stamp = time_data_.readFromNonRT()->time;
     msg.uptime = time_data_.readFromNonRT()->uptime.toSec();
@@ -302,20 +338,23 @@ void MotionGenerator::publish() {
 }
 
 bool MotionGenerator::resetController(std_srvs::TriggerRequest& req,
-                                      std_srvs::TriggerResponse& res) {
+                                      std_srvs::TriggerResponse& res)
+{
   ROS_DEBUG("MotionGenerator: receive resetController request");
   // first stop motion
   ROS_DEBUG("MotionGenerator: trying to stop controller");
   MotionPrimitivePtr motion_ptr =
       std::make_shared<motion_primitive::StopRobot>(controller_);
 
-  if (motion_primitive_status_ != MotionPrimitiveStatus::EXECUTING) {
-    try {
+  if (motion_primitive_status_ != MotionPrimitiveStatus::EXECUTING)
+  {
+    try
+    {
       curr_motion_box_.set(motion_ptr);
       // wait until motion is finished
       ros::Rate r(1000);
-      while (motion_ptr->getMotionStatus() ==
-             MotionPrimitiveStatus::EXECUTING) {
+      while (motion_ptr->getMotionStatus() == MotionPrimitiveStatus::EXECUTING)
+      {
         r.sleep();
       }
       ROS_DEBUG("MotionGenerator: stopped controller");
@@ -327,12 +366,16 @@ bool MotionGenerator::resetController(std_srvs::TriggerRequest& req,
       setHoldMotionPrimitive();
 
       return true;
-    } catch (const std::exception& ex) {
+    }
+    catch (const std::exception& ex)
+    {
       ROS_ERROR_STREAM(ex.what());
       res.message = ex.what();
       return false;
     }
-  } else {
+  }
+  else
+  {
     ROS_ERROR_STREAM(
         "MotionGenerator: request aborted, there is a running motion "
         << "primitive");
@@ -342,7 +385,8 @@ bool MotionGenerator::resetController(std_srvs::TriggerRequest& req,
 }
 
 bool MotionGenerator::runMotionPrimitive(RunMotionPrimitiveRequest& req,
-                                         RunMotionPrimitiveResponse& res) {
+                                         RunMotionPrimitiveResponse& res)
+{
   ROS_DEBUG_STREAM("MotionGenerator: receive runMotionPrimitive request");
 
   Param mp_param = req.motion.params;
@@ -371,101 +415,106 @@ bool MotionGenerator::runMotionPrimitive(RunMotionPrimitiveRequest& req,
   MotionPrimitivePtr motion_ptr;
   bool isRequestValid = true;
 
-  switch (req.motion.type) {
-    case MotionPrimitive::MOVE_TO_POSE: {
-      ROS_DEBUG_STREAM(
-          "MotionGenerator: receive runMotionPrimitive request of type "
-          "MoveToPose");
-      Vector3d target_pos_task;
-      target_pos_task << specific_params[Param::POSE_GOAL_POSITION_X],
-          specific_params[Param::POSE_GOAL_POSITION_Y],
-          specific_params[Param::POSE_GOAL_POSITION_Z];
+  switch (req.motion.type)
+  {
+  case MotionPrimitive::MOVE_TO_POSE:
+  {
+    ROS_DEBUG_STREAM(
+        "MotionGenerator: receive runMotionPrimitive request of type "
+        "MoveToPose");
+    Vector3d target_pos_task;
+    target_pos_task << specific_params[Param::POSE_GOAL_POSITION_X],
+        specific_params[Param::POSE_GOAL_POSITION_Y],
+        specific_params[Param::POSE_GOAL_POSITION_Z];
 
-      Quaterniond target_quat_task(
-          specific_params[Param::POSE_GOAL_QUATERNION_W],
-          specific_params[Param::POSE_GOAL_QUATERNION_X],
-          specific_params[Param::POSE_GOAL_QUATERNION_Y],
-          specific_params[Param::POSE_GOAL_QUATERNION_Z]);
+    Quaterniond target_quat_task(
+        specific_params[Param::POSE_GOAL_QUATERNION_W],
+        specific_params[Param::POSE_GOAL_QUATERNION_X],
+        specific_params[Param::POSE_GOAL_QUATERNION_Y],
+        specific_params[Param::POSE_GOAL_QUATERNION_Z]);
 
-      double linear_speed = specific_params[Param::POSE_LINEAR_SPEED];
-      double rotation_speed = specific_params[Param::POSE_ROTATION_SPEED];
-      double max_duration = specific_params[Param::POSE_MAX_DURATION];
-      // init motion primitive
-      motion_primitive::MoveToPose motion(controller_, kp, damping_ratio);
-      motion.setParam(target_pos_task, target_quat_task, linear_speed,
-                      rotation_speed, max_duration, task_frame_pos,
-                      task_frame_quat);
-      motion_ptr = std::make_shared<motion_primitive::MoveToPose>(motion);
-    } break;
-    case MotionPrimitive::MOVE_TO_CONTACT: {
-      Vector6d direction;
-      direction << specific_params[Param::CONTACT_TRANSLATION_X],
-          specific_params[Param::CONTACT_TRANSLATION_Y],
-          specific_params[Param::CONTACT_TRANSLATION_Z],
-          specific_params[Param::CONTACT_ROTATION_X],
-          specific_params[Param::CONTACT_ROTATION_Y],
-          specific_params[Param::CONTACT_ROTATION_Z];
+    double linear_speed = specific_params[Param::POSE_LINEAR_SPEED];
+    double rotation_speed = specific_params[Param::POSE_ROTATION_SPEED];
+    double max_duration = specific_params[Param::POSE_MAX_DURATION];
+    // init motion primitive
+    motion_primitive::MoveToPose motion(controller_, kp, damping_ratio);
+    motion.setParam(target_pos_task, target_quat_task, linear_speed,
+                    rotation_speed, max_duration, task_frame_pos,
+                    task_frame_quat);
+    motion_ptr = std::make_shared<motion_primitive::MoveToPose>(motion);
+  }
+  break;
+  case MotionPrimitive::MOVE_TO_CONTACT:
+  {
+    Vector6d direction;
+    direction << specific_params[Param::CONTACT_TRANSLATION_X],
+        specific_params[Param::CONTACT_TRANSLATION_Y],
+        specific_params[Param::CONTACT_TRANSLATION_Z],
+        specific_params[Param::CONTACT_ROTATION_X],
+        specific_params[Param::CONTACT_ROTATION_Y],
+        specific_params[Param::CONTACT_ROTATION_Z];
 
-      double speed = specific_params[Param::CONTACT_MOVE_SPEED];
-      double force_thresh = specific_params[Param::CONTACT_FORCE_THRESHOLD];
-      double max_duration = specific_params[Param::CONTACT_MAX_DURATION];
-      // init motion primitive
-      motion_primitive::MoveToContact motion(controller_, kp, damping_ratio);
-      motion.setParam(direction, target_force, speed, force_thresh,
-                      max_duration, task_frame_pos, task_frame_quat);
-      motion_ptr = std::make_shared<motion_primitive::MoveToContact>(
-          motion);  // use copy constructor
-      // motion_ptr->ping();
-    } break;
-    case MotionPrimitive::MOVE_FIXED_DISTANCE: {
-      Vector6d direction;
-      direction << specific_params[Param::DISTANCE_TRANSLATE_DIRECTION_X],
-          specific_params[Param::DISTANCE_TRANSLATE_DIRECTION_Y],
-          specific_params[Param::DISTANCE_TRANSLATE_DIRECTION_Z],
-          specific_params[Param::DISTANCE_ROTATE_AXIS_X],
-          specific_params[Param::DISTANCE_ROTATE_AXIS_Y],
-          specific_params[Param::DISTANCE_ROTATE_AXIS_Z];
+    double speed = specific_params[Param::CONTACT_MOVE_SPEED];
+    double force_thresh = specific_params[Param::CONTACT_FORCE_THRESHOLD];
+    double max_duration = specific_params[Param::CONTACT_MAX_DURATION];
+    // init motion primitive
+    motion_primitive::MoveToContact motion(controller_, kp, damping_ratio);
+    motion.setParam(direction, target_force, speed, force_thresh, max_duration,
+                    task_frame_pos, task_frame_quat);
+    motion_ptr = std::make_shared<motion_primitive::MoveToContact>(
+        motion);  // use copy constructor
+    // motion_ptr->ping();
+  }
+  break;
+  case MotionPrimitive::MOVE_FIXED_DISTANCE:
+  {
+    Vector6d direction;
+    direction << specific_params[Param::DISTANCE_TRANSLATE_DIRECTION_X],
+        specific_params[Param::DISTANCE_TRANSLATE_DIRECTION_Y],
+        specific_params[Param::DISTANCE_TRANSLATE_DIRECTION_Z],
+        specific_params[Param::DISTANCE_ROTATE_AXIS_X],
+        specific_params[Param::DISTANCE_ROTATE_AXIS_Y],
+        specific_params[Param::DISTANCE_ROTATE_AXIS_Z];
 
-      double speed = specific_params[Param::DISTANCE_MOVE_SPEED];
-      double target_distance = specific_params[Param::DISTANCE_GOAL];
-      motion_primitive::MoveFixedDistance motion(controller_, kp,
-                                                 damping_ratio);
-      motion.setParam(direction, target_force, speed, target_distance,
-                      task_frame_pos, task_frame_quat);
-      motion_ptr =
-          std::make_shared<motion_primitive::MoveFixedDistance>(motion);
-    } break;
+    double speed = specific_params[Param::DISTANCE_MOVE_SPEED];
+    double target_distance = specific_params[Param::DISTANCE_GOAL];
+    motion_primitive::MoveFixedDistance motion(controller_, kp, damping_ratio);
+    motion.setParam(direction, target_force, speed, target_distance,
+                    task_frame_pos, task_frame_quat);
+    motion_ptr = std::make_shared<motion_primitive::MoveFixedDistance>(motion);
+  }
+  break;
 
-    case MotionPrimitive::INSERT_BY_ADMITTANCE: {
-      Vector6d admittance_gain;
-      admittance_gain << specific_params[Param::INSERT_ADMITTANCE_GAIN_X],
-          specific_params[Param::INSERT_ADMITTANCE_GAIN_Y],
-          specific_params[Param::INSERT_ADMITTANCE_GAIN_Z],
-          specific_params[Param::INSERT_ADMITTANCE_GAIN_RX],
-          specific_params[Param::INSERT_ADMITTANCE_GAIN_RY],
-          specific_params[Param::INSERT_ADMITTANCE_GAIN_RZ];
+  case MotionPrimitive::INSERT_BY_ADMITTANCE:
+  {
+    Vector6d admittance_gain;
+    admittance_gain << specific_params[Param::INSERT_ADMITTANCE_GAIN_X],
+        specific_params[Param::INSERT_ADMITTANCE_GAIN_Y],
+        specific_params[Param::INSERT_ADMITTANCE_GAIN_Z],
+        specific_params[Param::INSERT_ADMITTANCE_GAIN_RX],
+        specific_params[Param::INSERT_ADMITTANCE_GAIN_RY],
+        specific_params[Param::INSERT_ADMITTANCE_GAIN_RZ];
 
-      Vector3d goal_pos;
-      goal_pos << specific_params[Param::INSERT_GOAL_POS_X],
-          specific_params[Param::INSERT_GOAL_POS_Y],
-          specific_params[Param::INSERT_GOAL_POS_Z];
+    Vector3d goal_pos;
+    goal_pos << specific_params[Param::INSERT_GOAL_POS_X],
+        specific_params[Param::INSERT_GOAL_POS_Y],
+        specific_params[Param::INSERT_GOAL_POS_Z];
 
-      double max_duration = specific_params[Param::INSERT_MAX_DURATION];
-      motion_primitive::InsertByAdmittance motion(controller_, kp,
-                                                  damping_ratio);
-      motion.setParam(admittance_gain, goal_pos, target_force, task_frame_pos,
-                      task_frame_quat, max_duration);
-      motion_ptr =
-          std::make_shared<motion_primitive::InsertByAdmittance>(motion);
-    }
-
-    break;
-    default:
-      isRequestValid = false;
-      break;
+    double max_duration = specific_params[Param::INSERT_MAX_DURATION];
+    motion_primitive::InsertByAdmittance motion(controller_, kp, damping_ratio);
+    motion.setParam(admittance_gain, goal_pos, target_force, task_frame_pos,
+                    task_frame_quat, max_duration);
+    motion_ptr = std::make_shared<motion_primitive::InsertByAdmittance>(motion);
   }
 
-  if (!isRequestValid) {
+  break;
+  default:
+    isRequestValid = false;
+    break;
+  }
+
+  if (!isRequestValid)
+  {
     setHoldMotionPrimitive();
     ROS_ERROR_STREAM("The request motion primitive type is invalid "
                      << req.motion.type << ", holding current position");
@@ -473,29 +522,38 @@ bool MotionGenerator::runMotionPrimitive(RunMotionPrimitiveRequest& req,
   }
 
   // update current executing motion primitive if motion primitive has finished
-  if (motion_primitive_status_ != MotionPrimitiveStatus::EXECUTING) {
-    try {
+  if (motion_primitive_status_ != MotionPrimitiveStatus::EXECUTING)
+  {
+    try
+    {
       curr_motion_box_.set(motion_ptr);
       // wait until motion is finished
       ros::Rate r(1000);
-      while (motion_ptr->getMotionStatus() ==
-             MotionPrimitiveStatus::EXECUTING) {
+      while (motion_ptr->getMotionStatus() == MotionPrimitiveStatus::EXECUTING)
+      {
         r.sleep();
       }
       // res.exec_time = motion_ptr->getTerminationTime();
-      if (motion_ptr->getMotionStatus() == MotionPrimitiveStatus::SUCCESS) {
+      if (motion_ptr->getMotionStatus() == MotionPrimitiveStatus::SUCCESS)
+      {
         res.success = true;
-      } else {
+      }
+      else
+      {
         res.success = false;
       }
       res.exec_time = motion_ptr->getTerminationTime();
       ROS_DEBUG("MotionGenerator: done executing runMotionPrimitiveRequest");
       return true;
-    } catch (const std::exception& ex) {
+    }
+    catch (const std::exception& ex)
+    {
       ROS_ERROR_STREAM(ex.what());
       return false;
     }
-  } else {
+  }
+  else
+  {
     ROS_ERROR_STREAM(
         "Requested motion cannot be executed because another motion primitive "
         "is running");

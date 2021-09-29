@@ -20,7 +20,8 @@
 #include <ros/time.h>
 #include <std_srvs/Trigger.h>
 
-namespace franka_cartesian_controller {
+namespace franka_cartesian_controller
+{
 // publisher
 //
 // - /motion_generator/controller_state, OSCControllerState
@@ -35,17 +36,18 @@ class MotionGenerator : public controller_interface::MultiInterfaceController<
                             franka_hw::FrankaModelInterface,
                             hardware_interface::EffortJointInterface,
                             franka_hw::FrankaStateInterface,
-                            hardware_interface::ForceTorqueSensorInterface> {
+                            hardware_interface::ForceTorqueSensorInterface>
+{
  public:
   // require for ROS
-  bool init(hardware_interface::RobotHW* robot_hw,
-            ros::NodeHandle& root_nh,
+  bool init(hardware_interface::RobotHW* robot_hw, ros::NodeHandle& root_nh,
             ros::NodeHandle& controller_nh) override;
   void starting(const ros::Time&) override;
   void update(const ros::Time&, const ros::Duration& period) override;
 
  private:
-  struct TimeData {
+  struct TimeData
+  {
     TimeData() : time(0.0), period(0.0), uptime(0.0) {}
 
     ros::Time time;        ///< Time of last update cycle
@@ -113,7 +115,8 @@ class MotionGenerator : public controller_interface::MultiInterfaceController<
   // service to reset offset force
   ros::ServiceServer reset_offset_force_service_;
   bool resetOffsetForce(std_srvs::TriggerRequest& req,
-                        std_srvs::TriggerResponse& res) {
+                        std_srvs::TriggerResponse& res)
+  {
     ROS_DEBUG("MotionGenerator: receive resetOffsetForce request");
     controller_->resetOffsetForce();
     return true;
@@ -122,7 +125,8 @@ class MotionGenerator : public controller_interface::MultiInterfaceController<
   // service to set reference joint for nullspace control
   ros::ServiceServer set_reference_joint_service_;
   bool setReferenceJointNullspace(std_srvs::TriggerRequest& req,
-                                  std_srvs::TriggerResponse& res) {
+                                  std_srvs::TriggerResponse& res)
+  {
     ROS_DEBUG("MotionGenerator: receive setReferenceJointNullspace request");
     controller_->setReferenceJointNullspace();
     return true;

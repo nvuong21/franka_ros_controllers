@@ -4,11 +4,15 @@ Vector7d OperationalSpaceController::forward(const Vector3d& pd,
                                              const Quaterniond& qd,
                                              const Vector6d& vd,
                                              const Vector6d& fd,
-                                             const Matrix6d& Sd) {
+                                             const Matrix6d& Sd)
+{
   Vector7d tau_cmd;
-  if (!isRunning) {
+  if (!isRunning)
+  {
     tau_cmd = Vector7d::Zero();
-  } else {
+  }
+  else
+  {
     // update gain
     Kp_ = EMAFilter<Matrix6d>(Kp_, Kp_target_, alpha_);
     Kd_ = EMAFilter<Matrix6d>(Kd_, Kd_target_, alpha_);
@@ -18,7 +22,8 @@ Vector7d OperationalSpaceController::forward(const Vector3d& pd,
     desired_.position = pd;
     desired_.quaternion = qd;
     desired_.euler_angles = qd.toRotationMatrix().eulerAngles(0, 1, 2);
-    for (size_t i = 0; i < 3; i++) {
+    for (size_t i = 0; i < 3; i++)
+    {
       // if (i != 1)
       // {
       //   if (desired_.euler_angles(i) >M_PI)
@@ -33,9 +38,12 @@ Vector7d OperationalSpaceController::forward(const Vector3d& pd,
       // else
       // {
       // }
-      if (desired_.euler_angles(i) <= -M_PI / 2) {
+      if (desired_.euler_angles(i) <= -M_PI / 2)
+      {
         desired_.euler_angles(i) += M_PI;
-      } else if (desired_.euler_angles(i) > M_PI / 2) {
+      }
+      else if (desired_.euler_angles(i) > M_PI / 2)
+      {
         desired_.euler_angles(i) -= M_PI;
       }
     }
@@ -117,10 +125,12 @@ Vector7d OperationalSpaceController::forward(const Vector3d& pd,
   return tau_cmd;
 }
 
-void OperationalSpaceController::start() {
+void OperationalSpaceController::start()
+{
   franka::RobotState robot_state = state_handle_->getRobotState();
   // reset state
-  if (useForceTorqueSensor) {
+  if (useForceTorqueSensor)
+  {
     // reference frame
     Eigen::Affine3d F_T_S;
     F_T_S.translation() = force_torque_sensor::FLANGE_P_SENSOR;
@@ -144,7 +154,9 @@ void OperationalSpaceController::start() {
     f_rs_ = f_offset_rs_;
     // f_offset_rs_ = fK;
     // f_rs_ = fK;
-  } else {
+  }
+  else
+  {
     desired_.setToCurrent(robot_state);
     current_.setToCurrent(robot_state);
     Vector6d fK = Vector6d::Map(robot_state.K_F_ext_hat_K.data());
@@ -164,14 +176,16 @@ void OperationalSpaceController::start() {
   theta_reference_ = Vector7d::Map(robot_state.q.data());
 }
 
-void OperationalSpaceController::updateState() {
+void OperationalSpaceController::updateState()
+{
   franka::RobotState robot_state = state_handle_->getRobotState();
   theta_ = Vector7d::Map(robot_state.q.data());
   Eigen::Affine3d Tee(Eigen::Matrix4d::Map(robot_state.O_T_EE.data()));
   current_.position = Tee.translation();
   current_.quaternion = Tee.linear();
   current_.euler_angles = Tee.linear().eulerAngles(0, 1, 2);
-  for (size_t i = 0; i < 3; i++) {
+  for (size_t i = 0; i < 3; i++)
+  {
     // if (i != 1)
     // {
     //   if (current_.euler_angles(i) <= -M_PI)
@@ -186,9 +200,12 @@ void OperationalSpaceController::updateState() {
     // else
     // {
     // }
-    if (current_.euler_angles(i) <= -M_PI / 2) {
+    if (current_.euler_angles(i) <= -M_PI / 2)
+    {
       current_.euler_angles(i) += M_PI;
-    } else if (current_.euler_angles(i) > M_PI / 2) {
+    }
+    else if (current_.euler_angles(i) > M_PI / 2)
+    {
       current_.euler_angles(i) -= M_PI;
     }
   }
@@ -196,7 +213,8 @@ void OperationalSpaceController::updateState() {
   Vector7d dq(Vector7d::Map(robot_state.dq.data()));
   dq_filter_ = (1 - alpha_) * dq_filter_ + alpha_ * dq;
   Vector6d force;
-  if (useForceTorqueSensor) {
+  if (useForceTorqueSensor)
+  {
     force =
         transformation::transformSpatial(readFtSensor(), current_.quaternion);
     // ROS_DEBUG_STREAM_THROTTLE(1., "force "<<std::endl << force);
@@ -205,7 +223,9 @@ void OperationalSpaceController::updateState() {
         transformation::transformSpatial(fK, current_.quaternion);
     f_rs_ = (1 - alpha_) * f_rs_ + alpha_ * current_force_rs;
     // f_rs_ = (1 - alpha_) * f_rs_ + alpha_ * fK;
-  } else {
+  }
+  else
+  {
     Vector6d fK = Vector6d::Map(robot_state.K_F_ext_hat_K.data());
     force = transformation::transformSpatial(fK, current_.quaternion);
   }

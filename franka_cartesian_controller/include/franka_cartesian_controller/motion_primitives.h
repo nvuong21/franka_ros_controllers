@@ -7,10 +7,17 @@
 #include <sstream>
 #include <string>
 
-namespace motion_primitive {
-enum MotionPrimitiveStatus { EXECUTING = 0, SUCCESS, FAIL };
+namespace motion_primitive
+{
+enum MotionPrimitiveStatus
+{
+  EXECUTING = 0,
+  SUCCESS,
+  FAIL
+};
 
-enum MotionPrimitiveType {
+enum MotionPrimitiveType
+{
   MOVE_TO_POSE = 0,
   MOVE_TO_CONTACT,
   MOVE_FIXED_DISTANCE,
@@ -19,19 +26,24 @@ enum MotionPrimitiveType {
 };
 
 // termination behavior: MPs tend to maintain current command upon termination
-class MotionPrimitiveBase {
+class MotionPrimitiveBase
+{
  public:
   // can only set once
-  struct TimeSwitch {
+  struct TimeSwitch
+  {
     TimeSwitch() { double isSet = false; }
-    void set(const double& data) {
-      if (!isSet) {
+    void set(const double& data)
+    {
+      if (!isSet)
+      {
         time_ = data;
         isSet = true;
       }
     }
     double get() { return time_; }
-    void reset() {
+    void reset()
+    {
       isSet = false;
       time_ = 0;
     }
@@ -41,8 +53,8 @@ class MotionPrimitiveBase {
   };
   MotionPrimitiveBase() {}
   MotionPrimitiveBase(std::shared_ptr<OperationalSpaceController> controller,
-                      Vector6d kp,
-                      double damping_ratio) {
+                      Vector6d kp, double damping_ratio)
+  {
     controller_ = controller;
     kp_ = kp;
     damping_ratio_ = damping_ratio;
@@ -51,7 +63,8 @@ class MotionPrimitiveBase {
     resetTimeAndStatus();
     kFilter = 0.99;
   }
-  MotionPrimitiveBase(std::shared_ptr<OperationalSpaceController> controller) {
+  MotionPrimitiveBase(std::shared_ptr<OperationalSpaceController> controller)
+  {
     controller_ = controller;
     kp_ = controller_->getStiffnessVector();
     damping_ratio_ = controller_->getDampingRatio();
@@ -66,7 +79,8 @@ class MotionPrimitiveBase {
   // TODO remove status, external get by getMotionStatus
   virtual Vector7d step(double timestep) = 0;
 
-  void getTaskFrame(Vector3d& position, Quaterniond& quaternion) {
+  void getTaskFrame(Vector3d& position, Quaterniond& quaternion)
+  {
     position = task_frame_pos_;
     quaternion = task_frame_quat_;
   }
@@ -76,7 +90,8 @@ class MotionPrimitiveBase {
 
   virtual void ping() {}
   // type of motion primitive
-  virtual MotionPrimitiveType getType() {
+  virtual MotionPrimitiveType getType()
+  {
     return MotionPrimitiveType::MOVE_TO_POSE;
   }
   // description
@@ -101,14 +116,16 @@ class MotionPrimitiveBase {
   // plan for motion called at time_ = 0
   virtual void planMotion() { controller_->setGain(kp_, damping_ratio_); }
   // virtual void updateMotionStatus() {}
-  void resetTimeAndStatus() {
+  void resetTimeAndStatus()
+  {
     motion_time_ = 0.;
     termination_time_.reset();
     status_ = MotionPrimitiveStatus::EXECUTING;
   }
 };
 
-class MoveToPose : public MotionPrimitiveBase {
+class MoveToPose : public MotionPrimitiveBase
+{
  public:
   MoveToPose()  // default constructor
   {
@@ -123,11 +140,14 @@ class MoveToPose : public MotionPrimitiveBase {
     is_trajectory_end_ = true;
   }
   MoveToPose(std::shared_ptr<OperationalSpaceController> controller,
-             Vector6d kp,
-             double damping_ratio)
-      : MotionPrimitiveBase(controller, kp, damping_ratio) {}
+             Vector6d kp, double damping_ratio)
+      : MotionPrimitiveBase(controller, kp, damping_ratio)
+  {
+  }
   MoveToPose(std::shared_ptr<OperationalSpaceController> controller)
-      : MotionPrimitiveBase(controller) {}
+      : MotionPrimitiveBase(controller)
+  {
+  }
   ~MoveToPose() {}
 
   Vector7d step(double timestep) override;
@@ -136,16 +156,13 @@ class MoveToPose : public MotionPrimitiveBase {
   // target_pos_task, target_quat_task: target position and ori
   // with respect to task frame
   // linear_speed in m/s, rotation_speed in rad/s
-  void setParam(Vector3d target_pos_task,
-                Quaterniond target_quat_task,
-                double linear_speed,
-                double rotation_speed,
-                double max_duration,
-                Vector3d task_frame_pos,
-                Quaterniond task_frame_quat);
+  void setParam(Vector3d target_pos_task, Quaterniond target_quat_task,
+                double linear_speed, double rotation_speed, double max_duration,
+                Vector3d task_frame_pos, Quaterniond task_frame_quat);
 
   // default set parameters with repsect to world frame
-  void setParam(Vector3d target_pos_task, Quaterniond target_quat_task) {
+  void setParam(Vector3d target_pos_task, Quaterniond target_quat_task)
+  {
     Vector3d task_frame_pos = Vector3d::Zero();
     Quaterniond task_frame_quat = Quaterniond::Identity();
     setParam(target_pos_task, target_quat_task, 0.1, 0.5, 5.0, task_frame_pos,
@@ -153,12 +170,10 @@ class MoveToPose : public MotionPrimitiveBase {
   }
 
   // set velocity scale instaed of the magnitude
-  void setParam(Vector3d target_pos_task,
-                Quaterniond target_quat_task,
-                double speed_factor,
-                double max_duration,
-                Vector3d task_frame_pos,
-                Quaterniond task_frame_quat) {
+  void setParam(Vector3d target_pos_task, Quaterniond target_quat_task,
+                double speed_factor, double max_duration,
+                Vector3d task_frame_pos, Quaterniond task_frame_quat)
+  {
     double linear_speed =
         speed_factor * franka_spec::CARTESIAN_VELOCITY_LIMIT(0);
     double rotation_speed =
@@ -167,11 +182,13 @@ class MoveToPose : public MotionPrimitiveBase {
              max_duration, task_frame_pos, task_frame_quat);
   }
 
-  MotionPrimitiveType getType() override {
+  MotionPrimitiveType getType() override
+  {
     return MotionPrimitiveType::MOVE_TO_POSE;
   }
 
-  std::string getDescription() override {
+  std::string getDescription() override
+  {
     std::stringstream text;
     text << "move to pos " << target_pos_ << " and quat "
          << target_quat_.coeffs();
@@ -199,10 +216,12 @@ class MoveToPose : public MotionPrimitiveBase {
   void planMotion() override;
 };
 
-class MoveToContact : public MotionPrimitiveBase {
+class MoveToContact : public MotionPrimitiveBase
+{
  public:
   // default constructor
-  MoveToContact() {
+  MoveToContact()
+  {
     direction_.setZero();
     speed_ = 0;
     force_thresh_ = 0;
@@ -213,13 +232,14 @@ class MoveToContact : public MotionPrimitiveBase {
     qd_.setIdentity();
   }
   MoveToContact(std::shared_ptr<OperationalSpaceController> controller,
-                Vector6d kp,
-                double damping_ratio)
-      : MotionPrimitiveBase(controller, kp, damping_ratio) {
+                Vector6d kp, double damping_ratio)
+      : MotionPrimitiveBase(controller, kp, damping_ratio)
+  {
     MoveToContact();
   }
   MoveToContact(std::shared_ptr<OperationalSpaceController> controller)
-      : MotionPrimitiveBase(controller) {
+      : MotionPrimitiveBase(controller)
+  {
     MoveToContact();
   }
   ~MoveToContact() {}
@@ -228,16 +248,13 @@ class MoveToContact : public MotionPrimitiveBase {
   // set parameters
   // direction_task: direction in task frame
   // target_force_task
-  void setParam(Vector6d direction_task,
-                Vector6d target_force_task,
-                double speed,
-                double force_thresh,
-                double max_duration,
-                Vector3d task_frame_pos,
-                Quaterniond task_frame_quat);
+  void setParam(Vector6d direction_task, Vector6d target_force_task,
+                double speed, double force_thresh, double max_duration,
+                Vector3d task_frame_pos, Quaterniond task_frame_quat);
 
   // default params
-  void setParam(Vector6d direction_task, double speed, double force_thresh) {
+  void setParam(Vector6d direction_task, double speed, double force_thresh)
+  {
     Vector3d task_frame_pos = Vector3d::Zero();
     Quaterniond task_frame_quat = Quaterniond::Identity();
     Vector6d target_force = Vector6d::Zero();
@@ -245,7 +262,8 @@ class MoveToContact : public MotionPrimitiveBase {
              task_frame_pos, task_frame_quat);
   }
 
-  void ping() override {
+  void ping() override
+  {
     ROS_DEBUG_STREAM_ONCE("S test" << std::endl << S_);
     ROS_DEBUG_STREAM_ONCE("direction test" << std::endl << direction_);
     ROS_DEBUG_STREAM_ONCE("speed test" << std::endl << speed_);
@@ -256,10 +274,12 @@ class MoveToContact : public MotionPrimitiveBase {
     ROS_DEBUG_STREAM_ONCE("task_frame_quat test" << std::endl
                                                  << task_frame_quat_.coeffs());
   }
-  MotionPrimitiveType getType() override {
+  MotionPrimitiveType getType() override
+  {
     return MotionPrimitiveType::MOVE_TO_CONTACT;
   }
-  std::string getDescription() override {
+  std::string getDescription() override
+  {
     std::stringstream text;
     text << "move to contact in direction " << direction_ << "until f > "
          << force_thresh_ << "N";
@@ -284,9 +304,11 @@ class MoveToContact : public MotionPrimitiveBase {
   void planMotion() override;
 };
 
-class MoveFixedDistance : public MotionPrimitiveBase {
+class MoveFixedDistance : public MotionPrimitiveBase
+{
  public:
-  MoveFixedDistance() {
+  MoveFixedDistance()
+  {
     direction_.setZero();
     speed_ = 0;
     target_distance_ = 0;
@@ -298,28 +320,27 @@ class MoveFixedDistance : public MotionPrimitiveBase {
     q0_.setIdentity();
   }
   MoveFixedDistance(std::shared_ptr<OperationalSpaceController> controller,
-                    Vector6d kp,
-                    double damping_ratio)
-      : MotionPrimitiveBase(controller, kp, damping_ratio) {
+                    Vector6d kp, double damping_ratio)
+      : MotionPrimitiveBase(controller, kp, damping_ratio)
+  {
     MoveFixedDistance();
   }
   MoveFixedDistance(std::shared_ptr<OperationalSpaceController> controller)
-      : MotionPrimitiveBase(controller) {
+      : MotionPrimitiveBase(controller)
+  {
     MoveFixedDistance();
   }
   ~MoveFixedDistance() {}
 
   Vector7d step(double timestep) override;
 
-  void setParam(Vector6d direction_task,
-                Vector6d target_force_task,
-                double speed,
-                double target_distance,
-                Vector3d task_frame_pos,
+  void setParam(Vector6d direction_task, Vector6d target_force_task,
+                double speed, double target_distance, Vector3d task_frame_pos,
                 Quaterniond task_frame_quat);
 
   // default parameters
-  void setParam(Vector6d direction_task, double speed, double target_distance) {
+  void setParam(Vector6d direction_task, double speed, double target_distance)
+  {
     Vector3d task_frame_pos = Vector3d::Zero();
     Quaterniond task_frame_quat = Quaterniond::Identity();
     Vector6d target_force = Vector6d::Zero();
@@ -327,10 +348,12 @@ class MoveFixedDistance : public MotionPrimitiveBase {
              task_frame_pos, task_frame_quat);
     ;
   }
-  MotionPrimitiveType getType() override {
+  MotionPrimitiveType getType() override
+  {
     return MotionPrimitiveType::MOVE_FIXED_DISTANCE;
   }
-  std::string getDescription() override {
+  std::string getDescription() override
+  {
     std::stringstream text;
     text << "move fixed distance in direction " << direction_ << "until d > "
          << target_distance_;
@@ -360,9 +383,11 @@ class MoveFixedDistance : public MotionPrimitiveBase {
   const Vector6d kMaxForce = (Vector6d() << 15, 15, 15, 1, 1, 1).finished();
 };
 
-class InsertByAdmittance : public MotionPrimitiveBase {
+class InsertByAdmittance : public MotionPrimitiveBase
+{
  public:
-  InsertByAdmittance() {
+  InsertByAdmittance()
+  {
     admittance_matrix_.setZero();
     target_pos_.setZero();
     S_.setIdentity();
@@ -374,39 +399,39 @@ class InsertByAdmittance : public MotionPrimitiveBase {
     qd_.setIdentity();
   }
   InsertByAdmittance(std::shared_ptr<OperationalSpaceController> controller,
-                     Vector6d kp,
-                     double damping_ratio)
-      : MotionPrimitiveBase(controller, kp, damping_ratio) {
+                     Vector6d kp, double damping_ratio)
+      : MotionPrimitiveBase(controller, kp, damping_ratio)
+  {
     InsertByAdmittance();
   }
   InsertByAdmittance(std::shared_ptr<OperationalSpaceController> controller)
-      : MotionPrimitiveBase(controller) {
+      : MotionPrimitiveBase(controller)
+  {
     InsertByAdmittance();
   }
   ~InsertByAdmittance() {}
 
   Vector7d step(double timestep) override;
 
-  void setParam(Vector6d admittance_gain,
-                Vector3d target_pos_task,
-                Vector6d target_force_task,
-                Vector3d task_frame_pos,
-                Quaterniond task_frame_quat,
-                double max_duration);
+  void setParam(Vector6d admittance_gain, Vector3d target_pos_task,
+                Vector6d target_force_task, Vector3d task_frame_pos,
+                Quaterniond task_frame_quat, double max_duration);
 
   // default params
-  void setParam(Vector6d admittance_gain,
-                Vector3d target_pos_task,
-                Vector6d target_force_task) {
+  void setParam(Vector6d admittance_gain, Vector3d target_pos_task,
+                Vector6d target_force_task)
+  {
     Vector3d task_frame_pos = Vector3d::Zero();
     Quaterniond task_frame_quat = Quaterniond::Identity();
     setParam(admittance_gain, target_pos_task, target_force_task,
              task_frame_pos, task_frame_quat, 2.0);
   }
-  MotionPrimitiveType getType() override {
+  MotionPrimitiveType getType() override
+  {
     return MotionPrimitiveType::INSERT_BY_ADMITTANCE;
   }
-  std::string getDescription() override {
+  std::string getDescription() override
+  {
     std::stringstream text;
     text << "insert with force = " << target_force_ << "N";
     return text.str();
@@ -429,23 +454,29 @@ class InsertByAdmittance : public MotionPrimitiveBase {
   const double kVelocityLimitFraction = 0.1;
 };
 
-class StopRobot : public MotionPrimitiveBase {
+class StopRobot : public MotionPrimitiveBase
+{
  public:
   StopRobot(std::shared_ptr<OperationalSpaceController> controller)
-      : MotionPrimitiveBase(controller) {
+      : MotionPrimitiveBase(controller)
+  {
     resetTimeAndStatus();
   }
   ~StopRobot() {}
-  Vector7d step(double timestep) override {
-    if (motion_time_ == 0) {
+  Vector7d step(double timestep) override
+  {
+    if (motion_time_ == 0)
+    {
       controller_->stop();
     }
     motion_time_ += timestep;
     // update motion status
     Vector7d prev_tau_d = controller_->getPrevTauCmd();
-    if (eigen_utils::isApproxToConstant(prev_tau_d, 0, 1e-3)) {
+    if (eigen_utils::isApproxToConstant(prev_tau_d, 0, 1e-3))
+    {
       status_ = MotionPrimitiveStatus::SUCCESS;
-    } else
+    }
+    else
       status_ = MotionPrimitiveStatus::EXECUTING;
 
     // dummy
@@ -456,10 +487,12 @@ class StopRobot : public MotionPrimitiveBase {
     return tau_cmd;
   }
 
-  MotionPrimitiveType getType() override {
+  MotionPrimitiveType getType() override
+  {
     return MotionPrimitiveType::STOP_ROBOT;
   }
-  std::string getDescription() override {
+  std::string getDescription() override
+  {
     std::stringstream text;
     text << "stop robot";
     return text.str();
