@@ -59,6 +59,10 @@
 
       roslaunch franka_cartesian_controller motion_generator_ft.launch
 
+### tune cartesian controller
+
+- the first thing to do is to make the `cfg` file executable by navigating to `cfg` folder in `franka_cartesian_controller` and run `chmod a+x tuningController.cfg`
+
 <!-- ### Files description
 
 - `operational_space_controller.h`: implementation of the hybrid motion force controller

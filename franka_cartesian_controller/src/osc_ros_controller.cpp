@@ -101,7 +101,7 @@ bool OSCRosController::init(hardware_interface::RobotHW* robot_hw,
   }
 
   // initialize controller
-  controller_ = std::make_unique<OperationalSpaceController>(
+  controller_ = std::make_unique<os_controller::OperationalSpaceController>(
       state_handle_, model_handle_, kp, damping_ratio);
   return true;
 }

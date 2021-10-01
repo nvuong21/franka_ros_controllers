@@ -147,13 +147,13 @@ bool MotionGenerator::init(hardware_interface::RobotHW* robot_hw,
   // initialize controller
   if (hasFtSensor)
   {
-    controller_ = std::make_shared<OperationalSpaceController>(
+    controller_ = std::make_shared<os_controller::OperationalSpaceController>(
         state_handle_, model_handle_, ft_sensor_handle_, kp, damping_ratio,
         kp_nullspace);
   }
   else
   {
-    controller_ = std::make_shared<OperationalSpaceController>(
+    controller_ = std::make_shared<os_controller::OperationalSpaceController>(
         state_handle_, model_handle_, kp, damping_ratio, kp_nullspace);
   }
 

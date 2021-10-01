@@ -9,6 +9,10 @@
 
 namespace motion_primitive
 {
+using OperationalSpaceController = os_controller::OperationalSpaceController;
+using OperationalSpaceControllerPtr =
+    std::shared_ptr<OperationalSpaceController>;
+
 enum MotionPrimitiveStatus
 {
   EXECUTING = 0,
@@ -52,8 +56,8 @@ class MotionPrimitiveBase
     bool isSet;
   };
   MotionPrimitiveBase() {}
-  MotionPrimitiveBase(std::shared_ptr<OperationalSpaceController> controller,
-                      Vector6d kp, double damping_ratio)
+  MotionPrimitiveBase(OperationalSpaceControllerPtr controller, Vector6d kp,
+                      double damping_ratio)
   {
     controller_ = controller;
     kp_ = kp;
@@ -63,7 +67,7 @@ class MotionPrimitiveBase
     resetTimeAndStatus();
     kFilter = 0.99;
   }
-  MotionPrimitiveBase(std::shared_ptr<OperationalSpaceController> controller)
+  MotionPrimitiveBase(OperationalSpaceControllerPtr controller)
   {
     controller_ = controller;
     kp_ = controller_->getStiffnessVector();
@@ -98,7 +102,7 @@ class MotionPrimitiveBase
   virtual std::string getDescription() { return "none"; }
 
  protected:
-  std::shared_ptr<OperationalSpaceController> controller_;
+  OperationalSpaceControllerPtr controller_;
 
   // controller gain
   Vector6d kp_;
@@ -139,12 +143,12 @@ class MoveToPose : public MotionPrimitiveBase
     traj_gen_ = trajectory_generator::CartesianPoseTrajectoryGenerator();
     is_trajectory_end_ = true;
   }
-  MoveToPose(std::shared_ptr<OperationalSpaceController> controller,
-             Vector6d kp, double damping_ratio)
+  MoveToPose(OperationalSpaceControllerPtr controller, Vector6d kp,
+             double damping_ratio)
       : MotionPrimitiveBase(controller, kp, damping_ratio)
   {
   }
-  MoveToPose(std::shared_ptr<OperationalSpaceController> controller)
+  MoveToPose(OperationalSpaceControllerPtr controller)
       : MotionPrimitiveBase(controller)
   {
   }
@@ -231,13 +235,13 @@ class MoveToContact : public MotionPrimitiveBase
     pd_.setZero();
     qd_.setIdentity();
   }
-  MoveToContact(std::shared_ptr<OperationalSpaceController> controller,
-                Vector6d kp, double damping_ratio)
+  MoveToContact(OperationalSpaceControllerPtr controller, Vector6d kp,
+                double damping_ratio)
       : MotionPrimitiveBase(controller, kp, damping_ratio)
   {
     MoveToContact();
   }
-  MoveToContact(std::shared_ptr<OperationalSpaceController> controller)
+  MoveToContact(OperationalSpaceControllerPtr controller)
       : MotionPrimitiveBase(controller)
   {
     MoveToContact();
@@ -319,13 +323,13 @@ class MoveFixedDistance : public MotionPrimitiveBase
     p0_.setZero();
     q0_.setIdentity();
   }
-  MoveFixedDistance(std::shared_ptr<OperationalSpaceController> controller,
-                    Vector6d kp, double damping_ratio)
+  MoveFixedDistance(OperationalSpaceControllerPtr controller, Vector6d kp,
+                    double damping_ratio)
       : MotionPrimitiveBase(controller, kp, damping_ratio)
   {
     MoveFixedDistance();
   }
-  MoveFixedDistance(std::shared_ptr<OperationalSpaceController> controller)
+  MoveFixedDistance(OperationalSpaceControllerPtr controller)
       : MotionPrimitiveBase(controller)
   {
     MoveFixedDistance();
@@ -398,13 +402,13 @@ class InsertByAdmittance : public MotionPrimitiveBase
     pd_.setZero();
     qd_.setIdentity();
   }
-  InsertByAdmittance(std::shared_ptr<OperationalSpaceController> controller,
-                     Vector6d kp, double damping_ratio)
+  InsertByAdmittance(OperationalSpaceControllerPtr controller, Vector6d kp,
+                     double damping_ratio)
       : MotionPrimitiveBase(controller, kp, damping_ratio)
   {
     InsertByAdmittance();
   }
-  InsertByAdmittance(std::shared_ptr<OperationalSpaceController> controller)
+  InsertByAdmittance(OperationalSpaceControllerPtr controller)
       : MotionPrimitiveBase(controller)
   {
     InsertByAdmittance();
@@ -457,7 +461,7 @@ class InsertByAdmittance : public MotionPrimitiveBase
 class StopRobot : public MotionPrimitiveBase
 {
  public:
-  StopRobot(std::shared_ptr<OperationalSpaceController> controller)
+  StopRobot(OperationalSpaceControllerPtr controller)
       : MotionPrimitiveBase(controller)
   {
     resetTimeAndStatus();

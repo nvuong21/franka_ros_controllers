@@ -26,7 +26,7 @@ class OSCRosController : public controller_interface::MultiInterfaceController<
   std::vector<hardware_interface::JointHandle> joint_handles_;
 
   // controller
-  std::unique_ptr<OperationalSpaceController> controller_;
+  std::unique_ptr<os_controller::OperationalSpaceController> controller_;
 
   // TODO subscriber to control command
   ros::Subscriber sub_command_;

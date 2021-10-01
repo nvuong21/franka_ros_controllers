@@ -14,4 +14,12 @@
       Motion generator
     </description>
   </class>
+
+  <class name="franka_cartesian_controller/TuningController" 
+        type="franka_cartesian_controller::TuningController" 
+        base_class_type="controller_interface::ControllerBase">
+    <description>
+      for tuning operational space controller
+    </description>
+  </class>
 </library>

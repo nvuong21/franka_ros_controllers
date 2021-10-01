@@ -16,6 +16,7 @@
   <depend>pluginlib</depend>
   <depend>netft_control</depend>
   <depend>controller_manager</depend>
+  <depend>dynamic_reconfigure</depend>
 
   <build_depend>roscpp</build_depend>
   <build_depend>controller_interface</build_depend>

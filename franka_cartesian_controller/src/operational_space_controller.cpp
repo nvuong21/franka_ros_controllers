@@ -1,5 +1,91 @@
 #include <franka_cartesian_controller/operational_space_controller.h>
 
+namespace os_controller
+{
+EndEffectorState::EndEffectorState()
+{
+  position.setZero();
+  quaternion.setIdentity();
+  euler_angles.setZero();
+  velocity.setZero();
+  force.setZero();
+}
+
+void EndEffectorState::setToCurrent(const franka::RobotState& robot_state)
+{
+  Eigen::Affine3d Tee(Eigen::Matrix4d::Map(robot_state.O_T_EE.data()));
+  position = Tee.translation();
+  quaternion = Tee.linear();
+  euler_angles = Tee.linear().eulerAngles(0, 1, 2);
+  velocity.setZero();
+  Vector6d fK = Vector6d::Map(robot_state.K_F_ext_hat_K.data());
+  force = transformation::transformSpatial(fK, quaternion);
+}
+
+void EndEffectorState::setToCurrent(const franka::RobotState& robot_state,
+                                    const Vector6d& f)
+{
+  Eigen::Affine3d Tee(Eigen::Matrix4d::Map(robot_state.O_T_EE.data()));
+  position = Tee.translation();
+  quaternion = Tee.linear();
+  euler_angles = Tee.linear().eulerAngles(0, 1, 2);
+  velocity.setZero();
+  force = f;
+}
+
+OperationalSpaceController::OperationalSpaceController(
+    std::shared_ptr<franka_hw::FrankaStateHandle> state_handle,
+    std::shared_ptr<franka_hw::FrankaModelHandle> model_handle, Vector6d kp,
+    double damping_ratio, Vector7d kp_nullspace, int control_law_type)
+{
+  // copy ptr
+  state_handle_ = state_handle;
+  model_handle_ = model_handle;
+  // set gain
+  kp_vector_default_ = kp;
+  damping_ratio_default_ = damping_ratio;
+  Kp_nullspace_ = Eigen::DiagonalMatrix<double, 7>(kp_nullspace);
+  Kd_nullspace_ = Kp_nullspace_.cwiseSqrt();
+
+  desired_ = EndEffectorState();
+  current_ = EndEffectorState();
+  S_.setIdentity();
+  f_offset_.setZero();
+  pc_.setZero();
+  qc_.setIdentity();
+  Kp_.setIdentity();
+  Kd_.setZero();
+  damping_ratio_ = 0;
+  Kp_target_.setIdentity();
+  Kd_target_.setZero();
+  dq_filter_.setZero();
+  jacobian_.setZero();
+  // inertia_ee_.setZero();
+  coriolis_.setZero();
+  prev_tau_cmd_.setZero();
+  isRunning = false;
+  useForceTorqueSensor = false;
+  ft_sensor_handle_ = nullptr;
+  f_rs_.setZero();
+  f_offset_rs_.setZero();
+  // default control law to Khatib
+  control_law_type_ = (ControlLawType) control_law_type;
+}
+
+OperationalSpaceController::OperationalSpaceController(
+    std::shared_ptr<franka_hw::FrankaStateHandle> state_handle,
+    std::shared_ptr<franka_hw::FrankaModelHandle> model_handle,
+    std::shared_ptr<hardware_interface::ForceTorqueSensorHandle>
+        ft_sensor_handle,
+    Vector6d kp, double damping_ratio, Vector7d kp_nullspace,
+    int control_law_type)
+    : OperationalSpaceController(state_handle, model_handle, kp, damping_ratio,
+                                 kp_nullspace, control_law_type)
+{
+  ft_sensor_handle_ = ft_sensor_handle;
+  useForceTorqueSensor = true;
+}
+
 Vector7d OperationalSpaceController::forward(const Vector3d& pd,
                                              const Quaterniond& qd,
                                              const Vector6d& vd,
@@ -19,6 +105,7 @@ Vector7d OperationalSpaceController::forward(const Vector3d& pd,
     // ROS_DEBUG_STREAM_THROTTLE(0.01, "Kp" << std::endl<< Kp_);
     // ROS_DEBUG_STREAM_THROTTLE(0.01, "Kd" << std::endl<<Kd_);
 
+    // update desired state
     desired_.position = pd;
     desired_.quaternion = qd;
     desired_.euler_angles = qd.toRotationMatrix().eulerAngles(0, 1, 2);
@@ -51,6 +138,10 @@ Vector7d OperationalSpaceController::forward(const Vector3d& pd,
     desired_.velocity = vd;
     desired_.force = fd;
     S_ = Sd;
+    // update compliant frame
+    pc_ = S_.topLeftCorner(3, 3) * pd +
+          (IDENTITY_3X3 - S_.topLeftCorner(3, 3)) * current_.position;
+    qc_ = desired_.quaternion;
 
     // position error
     error_.head(3) = desired_.position - current_.position;
@@ -58,69 +149,23 @@ Vector7d OperationalSpaceController::forward(const Vector3d& pd,
     error_.tail(3) = transformation::quaternionDifference(current_.quaternion,
                                                           desired_.quaternion);
     Vector6d error_dot_ = desired_.velocity - current_.velocity;
+
     // position control
-    // Vector6d u_position = inertia_ee_ * S_ * (Kp_ * error_ + Kd_ *
-    // error_dot_);
-    // ---- DECOUPLE VER 1
-    // Vector3d u_pos = inertia_ee_pos_ * S_.topLeftCorner(3, 3) *
-    //                  (Kp_.topLeftCorner(3, 3) * error_.head(3) +
-    //                   Kd_.topLeftCorner(3, 3) * error_dot_.head(3));
-    // Vector3d u_rot = inertia_ee_rot_ * S_.bottomRightCorner(3, 3) *
-    //                  (Kp_.bottomRightCorner(3, 3) * error_.tail(3) +
-    //                   Kd_.bottomRightCorner(3, 3) * error_dot_.tail(3));
+    if (control_law_type_ == ControlLawType::PD)
+    {
+      tau_cmd = pdControl();
+    }
+    else if (control_law_type_ ==
+             ControlLawType::FORCE_BASED_NULLSPACE_PRE_MUL_M)
+    {
+      tau_cmd = forceBasedNullspacePreMulM();
+    }
+    // force control
+    tau_cmd =
+        tau_cmd + jacobian_.transpose() * (IDENTITY_6X6 - S_) * desired_.force;
 
-    // ---- DECOUPLE VER 2
-    Vector3d u_pos = inertia_ee_.topLeftCorner(3, 3) * S_.topLeftCorner(3, 3) *
-                     (Kp_.topLeftCorner(3, 3) * error_.head(3) +
-                      Kd_.topLeftCorner(3, 3) * error_dot_.head(3));
-    Vector3d u_rot = inertia_ee_.bottomRightCorner(3, 3) *
-                     S_.bottomRightCorner(3, 3) *
-                     (Kp_.bottomRightCorner(3, 3) * error_.tail(3) +
-                      Kd_.bottomRightCorner(3, 3) * error_dot_.tail(3));
-
-    // ROS_DEBUG_STREAM_THROTTLE(
-    //     1, "scaled gain"
-    //            << std::endl
-    //            << inertia_ee_ * Kp_);
-
-    // ROS_DEBUG_STREAM_THROTTLE(
-    //     1, "inertia matrix"
-    //            << std::endl
-    //            << inertia_ee_);
-
-    // ROS_DEBUG_STREAM_THROTTLE(
-    //     1, "scaled gain pos"
-    //            << std::endl
-    //            << inertia_ee_.topLeftCorner(3, 3) * Kp_.topLeftCorner(3, 3));
-    // ROS_DEBUG_STREAM_THROTTLE(1, "scaled gain orientation"
-    //                                  << std::endl
-    //                                  << inertia_ee_.bottomRightCorner(3, 3) *
-    //                                         Kp_.bottomRightCorner(3, 3));
-
-    // ROS_DEBUG_STREAM_THROTTLE(1, "jacobian" << std::endl << jacobian_);
-    // ROS_DEBUG_STREAM_THROTTLE(1, "mass matrix" << std::endl << mass_matrix_);
-
-    // force controler
-    Vector6d u_force = (IDENTITY_6X6 - S_) * desired_.force;
-    // nullspace torque
-    Matrix7d nullspace_matrix =
-        mass_matrix_ * (IDENTITY_7X7 - jacobian_pinv_ * jacobian_);
-    // Matrix7d nullspace_matrix = IDENTITY_7X7 - jacobian_pinv_ * jacobian_;
-    Vector7d tau_null = Kp_nullspace_ * (theta_reference_ - theta_) -
-                        Kd_nullspace_ * dq_filter_;
-
-    // tau_cmd = jacobian_.transpose() * (u_position + u_force) + coriolis_ +
-    //           nullspace_matrix * tau_null;
-    tau_cmd = jacobian_.topRows(3).transpose() * u_pos +
-              jacobian_.bottomRows(3).transpose() * u_rot +
-              jacobian_.transpose() * u_force + coriolis_ +
-              nullspace_matrix * tau_null;
     // saturate torque
     saturateTorqueRate(tau_cmd, prev_tau_cmd_, dtau_max_);
-    // update compliant frame
-    pc_ = S_.topLeftCorner(3, 3) * pd +
-          (IDENTITY_3X3 - S_.topLeftCorner(3, 3)) * current_.position;
-    qc_ = desired_.quaternion;
   }
   return tau_cmd;
 }
@@ -237,7 +282,7 @@ void OperationalSpaceController::updateState()
   current_.velocity = jacobian_ * dq_filter_;
 
   std::array<double, 7> coriolis_array = model_handle_->getCoriolis();
-  Eigen::Map<Vector7d> coriolis(coriolis_array.data());
+  Eigen::Map<Vector7d> coriolis_(coriolis_array.data());
 
   std::array<double, 49> mass_array = model_handle_->getMass();
   mass_matrix_ = Matrix7d::Map(mass_array.data());
@@ -256,3 +301,129 @@ void OperationalSpaceController::updateState()
   prev_tau_cmd_ = Vector7d::Map(robot_state.tau_J_d.data());
   jacobian_pinv_ = Minv * jacobian_.transpose() * inertia_ee_;
 }
+
+Vector7d OperationalSpaceController::updateAndForward(const Vector3d& pd,
+                                                      const Quaterniond& qd,
+                                                      const Vector6d& vd,
+                                                      const Vector6d& fd,
+                                                      const Matrix6d& Sd)
+{
+  updateState();
+  return forward(pd, qd, vd, fd, Sd);
+}
+
+void OperationalSpaceController::resetOffsetForce()
+{
+  franka::RobotState robot_state = state_handle_->getRobotState();
+  Eigen::Affine3d Tee(Eigen::Matrix4d::Map(robot_state.O_T_EE.data()));
+  Quaterniond quat;
+  quat = Tee.linear();
+  if (useForceTorqueSensor)
+  {
+    Vector6d fK = readFtSensor();
+    f_offset_ = transformation::transformSpatial(fK, quat);
+    franka::RobotState robot_state = state_handle_->getRobotState();
+    Vector6d fK_internal = Vector6d::Map(robot_state.K_F_ext_hat_K.data());
+    f_offset_rs_ = transformation::transformSpatial(fK_internal, quat);
+    // f_offset_rs_ = fK_internal;
+  }
+  else
+  {
+    Vector6d fK = Vector6d::Map(robot_state.K_F_ext_hat_K.data());
+    f_offset_ = transformation::transformSpatial(fK, quat);
+  }
+  current_.force = f_offset_;
+}
+
+Vector6d OperationalSpaceController::readFtSensor()
+{
+  Vector6d force;
+  force.head(3) = Vector3d::Map(ft_sensor_handle_->getForce());
+  force.tail(3) = Vector3d::Map(ft_sensor_handle_->getTorque());
+  // transform to force at EE
+  // NOTE the minus sign means the force of robot acting on environment
+  return -transformation::transform_wrench(force, EE_p_S_, EE_q_S_);
+}
+
+void OperationalSpaceController::setGain(const Vector6d& kp,
+                                         const double& damping_ratio)
+{
+  // set Kp_ as type diagonal matrix and remove setIdentity
+  damping_ratio_ = damping_ratio;
+  Kp_target_ = Eigen::DiagonalMatrix<double, 6>(kp);
+  Kd_target_ = 2 * damping_ratio * Kp_target_.cwiseSqrt();
+}
+
+void OperationalSpaceController::setReferenceJointNullspace()
+{
+  franka::RobotState state = state_handle_->getRobotState();
+  theta_reference_ = Vector7d::Map(state.q.data());
+}
+
+Vector7d OperationalSpaceController::forceBasedNullspacePreMulM()
+{
+  // position control
+  // Vector6d u_position = inertia_ee_ * S_ * (Kp_ * error_ + Kd_ *
+  // error_dot_);
+  // ---- DECOUPLE VER 1
+  // Vector3d u_pos = inertia_ee_pos_ * S_.topLeftCorner(3, 3) *
+  //                  (Kp_.topLeftCorner(3, 3) * error_.head(3) +
+  //                   Kd_.topLeftCorner(3, 3) * error_dot_.head(3));
+  // Vector3d u_rot = inertia_ee_rot_ * S_.bottomRightCorner(3, 3) *
+  //                  (Kp_.bottomRightCorner(3, 3) * error_.tail(3) +
+  //                   Kd_.bottomRightCorner(3, 3) * error_dot_.tail(3));
+
+  // ---- DECOUPLE VER 2
+  Vector3d u_pos = inertia_ee_.topLeftCorner(3, 3) * S_.topLeftCorner(3, 3) *
+                   (Kp_.topLeftCorner(3, 3) * error_.head(3) +
+                    Kd_.topLeftCorner(3, 3) * error_dot_.head(3));
+  Vector3d u_rot = inertia_ee_.bottomRightCorner(3, 3) *
+                   S_.bottomRightCorner(3, 3) *
+                   (Kp_.bottomRightCorner(3, 3) * error_.tail(3) +
+                    Kd_.bottomRightCorner(3, 3) * error_dot_.tail(3));
+
+  // ROS_DEBUG_STREAM_THROTTLE(
+  //     1, "scaled gain"
+  //            << std::endl
+  //            << inertia_ee_ * Kp_);
+
+  // ROS_DEBUG_STREAM_THROTTLE(
+  //     1, "inertia matrix"
+  //            << std::endl
+  //            << inertia_ee_);
+
+  // ROS_DEBUG_STREAM_THROTTLE(
+  //     1, "scaled gain pos"
+  //            << std::endl
+  //            << inertia_ee_.topLeftCorner(3, 3) * Kp_.topLeftCorner(3, 3));
+  // ROS_DEBUG_STREAM_THROTTLE(1, "scaled gain orientation"
+  //                                  << std::endl
+  //                                  << inertia_ee_.bottomRightCorner(3, 3) *
+  //                                         Kp_.bottomRightCorner(3, 3));
+
+  // ROS_DEBUG_STREAM_THROTTLE(1, "jacobian" << std::endl << jacobian_);
+  // ROS_DEBUG_STREAM_THROTTLE(1, "mass matrix" << std::endl << mass_matrix_);
+
+  // nullspace torque
+  Matrix7d nullspace_matrix =
+      mass_matrix_ * (IDENTITY_7X7 - jacobian_pinv_ * jacobian_);
+  // Matrix7d nullspace_matrix = IDENTITY_7X7 - jacobian_pinv_ * jacobian_;
+  Vector7d tau_null =
+      Kp_nullspace_ * (theta_reference_ - theta_) - Kd_nullspace_ * dq_filter_;
+
+  // tau_cmd = jacobian_.transpose() * (u_position + u_force) + coriolis_ +
+  //           nullspace_matrix * tau_null;
+  Vector7d tau_cmd;
+  tau_cmd = jacobian_.topRows(3).transpose() * u_pos +
+            jacobian_.bottomRows(3).transpose() * u_rot + coriolis_ +
+            nullspace_matrix * tau_null;
+}
+
+Vector7d OperationalSpaceController::pdControl()
+{
+  Vector7d tau_cmd =
+      jacobian_.transpose() * S_ * (Kp_ * error_ + Kd_ * error_dot_) + coriolis_;
+  return tau_cmd;
+}
+
+}  // namespace os_controller

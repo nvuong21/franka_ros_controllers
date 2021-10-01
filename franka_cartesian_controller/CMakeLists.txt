@@ -7,6 +7,7 @@ find_package(catkin REQUIRED
   roscpp
   franka_hw
   hardware_interface
+  dynamic_reconfigure
   controller_interface
   controller_manager
   message_generation
@@ -43,12 +44,17 @@ generate_messages(
   std_msgs
 )
 
+generate_dynamic_reconfigure_options(
+  cfg/TuningController.cfg
+)
+
 catkin_package(
  INCLUDE_DIRS include
 #  LIBRARIES franka_cartesian_controller
- CATKIN_DEPENDS roscpp hardware_interface controller_interface franka_hw netft_control
+ CATKIN_DEPENDS roscpp hardware_interface controller_interface franka_hw netft_control dynamic_reconfigure
 #  DEPENDS system_lib
 )
+
 
 add_library(franka_cartesian_controller
   src/operational_space_controller.cpp
@@ -56,6 +62,7 @@ add_library(franka_cartesian_controller
   src/motion_primitives.cpp
   src/ros_motion_generator.cpp
   src/trajectory_generator.cpp
+  src/tuning_controller.cpp
   include/franka_cartesian_controller/franka_hw_ft.h
   include/franka_cartesian_controller/utils.h
 )
@@ -72,6 +79,7 @@ target_link_libraries(franka_cartesian_controller
 add_dependencies(franka_cartesian_controller
   ${${PROJECT_NAME}_EXPORTED_TARGETS}
   ${catkin_EXPORTED_TARGETS}
+  # ${PROJECT_NAME}_gencfg
   # ${PROJECT_NAME}_generate_messages_cpp
 )
 

@@ -71,7 +71,7 @@ class MotionGenerator : public controller_interface::MultiInterfaceController<
       ft_sensor_handle_;
 
   // controller
-  std::shared_ptr<OperationalSpaceController> controller_;
+  std::shared_ptr<os_controller::OperationalSpaceController> controller_;
 
   // motion primitive
   MotionPrimitiveStatus motion_primitive_status_;
