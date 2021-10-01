@@ -1,0 +1,35 @@
+tuning_controller:
+  type: franka_cartesian_controller/TuningController
+  arm_id: panda
+  joint_names:
+    - panda_joint1
+    - panda_joint2
+    - panda_joint3
+    - panda_joint4
+    - panda_joint5
+    - panda_joint6
+    - panda_joint7
+  # publish_rate: 500
+
+  # control law, can be [pd, force_based_nullspace_pre_mul_M]
+  control_law: pd
+
+  # default gain
+  gain:
+    P: [100.0, 100.0, 100.0, 100.0, 100., 100.]
+    ratio: 1 # D/(2*sqrt(P))
+    P_nullspace: [10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0] # with M pre multiplication
+
+  # position for tuning the gain for each axis
+  position_default: [0.512579,0.00563153,0.175188]
+  position_neg_x: [0, 0, 0]
+  position_neg_y: [0, 0, 0]
+  position_neg_z: [0.512579,0.00563153,0.155188]
+  position_pos_x: [0, 0, 0]
+  position_pos_y: [0, 0, 0]
+
+  # maximum force
+  max_force: 10 #N
+
+  # stiffness, damping estimation
+  lower_force_threshold: 2

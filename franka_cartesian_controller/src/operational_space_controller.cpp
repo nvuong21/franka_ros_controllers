@@ -417,6 +417,7 @@ Vector7d OperationalSpaceController::forceBasedNullspacePreMulM()
   tau_cmd = jacobian_.topRows(3).transpose() * u_pos +
             jacobian_.bottomRows(3).transpose() * u_rot + coriolis_ +
             nullspace_matrix * tau_null;
+  return tau_cmd;
 }
 
 Vector7d OperationalSpaceController::pdControl()

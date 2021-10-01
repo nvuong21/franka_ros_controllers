@@ -91,6 +91,10 @@ class MotionPrimitiveBase
   double getMotionTime() { return motion_time_; }
   double getTerminationTime() { return termination_time_.get(); }
   MotionPrimitiveStatus getMotionStatus() { return status_; }
+  bool isDone()
+  {
+    return getMotionStatus() != MotionPrimitiveStatus::EXECUTING;
+  }
 
   virtual void ping() {}
   // type of motion primitive
