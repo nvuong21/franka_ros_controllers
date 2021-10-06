@@ -7,6 +7,8 @@
 #include <sstream>
 #include <string>
 
+#include "behaviortree_cpp_v3/behavior_tree.h"
+
 namespace motion_primitive
 {
 using OperationalSpaceController = os_controller::OperationalSpaceController;
@@ -66,6 +68,7 @@ class MotionPrimitiveBase
     task_frame_quat_ = Quaterniond::Identity();
     resetTimeAndStatus();
     kFilter = 0.99;
+    status_ = MotionPrimitiveStatus::SUCCESS;
   }
   MotionPrimitiveBase(OperationalSpaceControllerPtr controller)
   {
@@ -76,6 +79,7 @@ class MotionPrimitiveBase
     task_frame_quat_ = Quaterniond::Identity();
     resetTimeAndStatus();
     kFilter = 0.99;
+    status_ = MotionPrimitiveStatus::SUCCESS;
   }
   virtual ~MotionPrimitiveBase() {}
 
@@ -165,17 +169,20 @@ class MoveToPose : public MotionPrimitiveBase
   // with respect to task frame
   // linear_speed in m/s, rotation_speed in rad/s
   void setParam(Vector3d target_pos_task, Quaterniond target_quat_task,
-                double linear_speed, double rotation_speed, double max_duration,
-                Vector3d task_frame_pos, Quaterniond task_frame_quat);
+                double linear_speed = 0.1, double rotation_speed = 0.5,
+                double max_duration = 5.0,
+                Vector3d task_frame_pos = Vector3d::Zero(),
+                Quaterniond task_frame_quat = Quaterniond::Identity());
 
   // default set parameters with repsect to world frame
-  void setParam(Vector3d target_pos_task, Quaterniond target_quat_task)
-  {
-    Vector3d task_frame_pos = Vector3d::Zero();
-    Quaterniond task_frame_quat = Quaterniond::Identity();
-    setParam(target_pos_task, target_quat_task, 0.1, 0.5, 5.0, task_frame_pos,
-             task_frame_quat);
-  }
+  // void setParam(Vector3d target_pos_task, Quaterniond target_quat_task)
+  // {
+  //   Vector3d task_frame_pos = Vector3d::Zero();
+  //   Quaterniond task_frame_quat = Quaterniond::Identity();
+  //   setParam(target_pos_task, target_quat_task, 0.1, 0.5, 5.0,
+  //   task_frame_pos,
+  //            task_frame_quat);
+  // }
 
   // set velocity scale instaed of the magnitude
   void setParam(Vector3d target_pos_task, Quaterniond target_quat_task,
@@ -257,8 +264,9 @@ class MoveToContact : public MotionPrimitiveBase
   // direction_task: direction in task frame
   // target_force_task
   void setParam(Vector6d direction_task, Vector6d target_force_task,
-                double speed, double force_thresh, double max_duration,
-                Vector3d task_frame_pos, Quaterniond task_frame_quat);
+                double speed, double force_thresh, double max_duration = 2,
+                Vector3d task_frame_pos = Vector3d::Zero(),
+                Quaterniond task_frame_quat = Quaterniond::Identity());
 
   // default params
   void setParam(Vector6d direction_task, double speed, double force_thresh)

@@ -17,6 +17,67 @@
 #include <hardware_interface/force_torque_sensor_interface.h>
 #include <hardware_interface/joint_command_interface.h>
 
+#include "behaviortree_cpp_v3/bt_factory.h"
+#include "behaviortree_cpp_v3/decorator_node.h"
+
+using namespace BT;
+
+namespace BT
+{
+template <>
+inline Vector3d convertFromString(StringView str)
+{
+  // real numbers separated by semicolons
+  auto parts = splitString(str, ' ');
+  if (parts.size() != 3)
+  {
+    throw RuntimeError("invalid input)");
+  }
+  else
+  {
+    Vector3d output;
+    output(0) = convertFromString<double>(parts[0]);
+    output(1) = convertFromString<double>(parts[1]);
+    output(2) = convertFromString<double>(parts[2]);
+    return output;
+  }
+}
+
+template <>
+inline Quaterniond convertFromString(StringView str)
+{
+  // real numbers separated by semicolons
+  auto parts = splitString(str, ' ');
+  if (parts.size() != 4)
+  {
+    throw RuntimeError("invalid input)");
+  }
+  else
+  {
+    Quaterniond output;
+    output.w() = convertFromString<double>(parts[0]);
+    output.x() = convertFromString<double>(parts[1]);
+    output.y() = convertFromString<double>(parts[2]);
+    output.z() = convertFromString<double>(parts[3]);
+    return output;
+  }
+}
+
+// delay node: if the child return success, then it will wait for 1 step before
+// return success it will not tick the child at the latter step
+class OneStepDelayNode : public DecoratorNode
+{
+ public:
+  OneStepDelayNode(const std::string& name);
+
+  virtual ~OneStepDelayNode() override = default;
+
+ private:
+  virtual BT::NodeStatus tick() override;
+  int _step;
+};
+}  // namespace BT
+
 namespace franka_cartesian_controller
 {
 class TuningController : public controller_interface::MultiInterfaceController<
@@ -37,6 +98,21 @@ class TuningController : public controller_interface::MultiInterfaceController<
   void resetOperation();
   void moveToPreTunePosition();
   void moveToContact();
+  // BehaviorTree nodes
+  NodeStatus btSetRequest();
+  NodeStatus btIsMotionRunning();
+  NodeStatus btInitializeMoveToPose(TreeNode& self);
+  NodeStatus btIsDoneMoveToPose();
+  NodeStatus btStepMoveToPose();
+  NodeStatus btInitializeMoveToContact(TreeNode& self);
+  NodeStatus btStepMoveToContact();
+  NodeStatus btIsDoneMoveToContact();
+  NodeStatus btNeedReset();
+  NodeStatus btCheckTuneX();
+  NodeStatus btCheckTuneY();
+  NodeStatus btCheckTuneZ();
+  NodeStatus btCheckDefault();
+
   // joint handles to send command
   std::shared_ptr<franka_hw::FrankaStateHandle> state_handle_;
   std::shared_ptr<franka_hw::FrankaModelHandle> model_handle_;
@@ -62,26 +138,32 @@ class TuningController : public controller_interface::MultiInterfaceController<
   void tuningParamCallback(
       franka_cartesian_controller::TuningControllerConfig& config,
       uint32_t level);
-  int server_operation_type_;  // 0: default, hole at default position, 1:
-                               // tune x axis, 2: tune y axis, 3: tune z axis
-  int active_operation_type_;
+  int server_request_;  // 0: default, hole at default position, 1:
+                        // tune x axis, 2: tune y axis, 3: tune z axis
+  int active_request_;
   Vector3d server_kP_linear_;
   // position for starting tuning
-  Vector3d position_default_;
-  const Quaterniond quat_default_ = Quaterniond(0, 1.0, 0, 0);
-  Vector3d position_neg_x_;
-  Vector3d position_neg_y_;
-  Vector3d position_neg_z_;
-  Vector3d position_pos_x_;
-  Vector3d position_pos_y_;
+  // Vector3d position_default_;
+  // const Quaterniond quat_default_ = Quaterniond(0, 1.0, 0, 0);
+  // Vector3d position_x_;
+  // Vector3d position_y_;
+  // Vector3d position_z_;
+  // Vector3d position_pos_x_;
+  // Vector3d position_pos_y_;
+  double reset_height_;
 
   // controller states flow
-  bool isTuneX_;
-  bool isTuneY_;
-  bool isTuneZ_;
-  bool isReset_;
-  bool isMoveTunePosition_;
-  bool isContact_;
-  bool initMotion_;
+  // bool isTuneX_;
+  // bool isTuneY_;
+  // bool isTuneZ_;
+  // bool isReset_;
+  // bool isMoveTunePosition_;
+  // bool isContact_;
+  // bool initMotion_;
+
+  // behavior tree
+  Tree bt_;
+  Vector7d tau_cmd_;
+  double step_length_;  // incremental time
 };
 }  // namespace franka_cartesian_controller

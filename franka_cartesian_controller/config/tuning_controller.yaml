@@ -16,20 +16,32 @@ tuning_controller:
 
   # default gain
   gain:
-    P: [100.0, 100.0, 100.0, 100.0, 100., 100.]
+    P: [300.0, 300.0, 150.0, 200.0, 200., 1000.]
     ratio: 1 # D/(2*sqrt(P))
     P_nullspace: [10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0] # with M pre multiplication
 
+  bt_path: /home/nghia/franka_devel_ws/src/franka_controllers/franka_cartesian_controller/config/tuning_tree.xml
+
   # position for tuning the gain for each axis
-  position_default: [0.512579,0.00563153,0.175188]
-  position_neg_x: [0, 0, 0]
-  position_neg_y: [0, 0, 0]
-  position_neg_z: [0.512579,0.00563153,0.155188]
-  position_pos_x: [0, 0, 0]
-  position_pos_y: [0, 0, 0]
+  # position_default: [0.512579, 0.00563153, 0.255188]
+  # position_neg_x: [0, 0, 0]
+  # position_neg_y: [0, 0, 0]
+  # position_neg_z: [0.512579,0.00563153,0.155188]
+  # position_pos_x: [0, 0, 0]
+  # position_pos_y: [0, 0, 0]
+  position_x: [0.488122,-0.00772985,0.134088]
+  position_y: [0.530018,-0.117559,0.132694]
+  position_z: [0.512579, 0.00563153, 0.155188]
+  reset_height: 0.150979
 
   # maximum force
   max_force: 10 #N
 
   # stiffness, damping estimation
   lower_force_threshold: 2
+
+collision_config:
+  lower_force_thresholds_nominal: [30.0, 30.0, 30.0, 10.0, 10.0, 10.0] # [N, N, N, Nm, Nm, Nm]
+  upper_force_thresholds_nominal: [30.0, 30.0, 30.0, 10.0, 10.0, 10.0] # [N, N, N, Nm, Nm, Nm]
+  lower_torque_thresholds_nominal: [30.0, 30.0, 25.0, 25.0, 20.0, 18.0, 12.0] # [Nm]
+  upper_torque_thresholds_nominal: [30.0, 30.0, 25.0, 25.0, 20.0, 18.0, 12.0] # [Nm]

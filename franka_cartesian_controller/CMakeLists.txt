@@ -18,6 +18,7 @@ find_package(catkin REQUIRED
 
 find_package(Eigen3 REQUIRED)
 find_package(Franka 0.7.0 REQUIRED)
+find_package(BehaviorTreeV3)
 
 catkin_python_setup()
 
@@ -74,6 +75,7 @@ add_library(franka_cartesian_controller
 target_link_libraries(franka_cartesian_controller
     ${Franka_LIBRARIES}
     ${catkin_LIBRARIES}
+    BT::behaviortree_cpp_v3
 )
 
 add_dependencies(franka_cartesian_controller

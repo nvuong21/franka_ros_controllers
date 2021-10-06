@@ -38,6 +38,16 @@
       source $CATKIN_WS/devel/setup.sh
   you can also add this line to `.bashrc` to avoid repeat it every time.
 
+### install `BehaviorTree.CPP`
+
+    sudo apt-get install libzmq3-dev libboost-dev
+    git clone git@github.com:BehaviorTree/BehaviorTree.CPP.git
+    cd BehaviorTree.CPP
+    mkdir build && cd build
+    cmake ..
+    make
+    sudo make install
+
 <!-- - recompile `geometry2` package for python3 (assume that you use `conda`)
 
       conda install catkin-pkg rospkg
