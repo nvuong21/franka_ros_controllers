@@ -15,11 +15,21 @@
     </description>
   </class>
 
-  <class name="franka_cartesian_controller/TuningController" 
-        type="franka_cartesian_controller::TuningController" 
+  <class name="franka_cartesian_controller/TuningImpedance" 
+        type="franka_cartesian_controller::TuningImpedance" 
+        base_class_type="controller_interface::ControllerBase">
+    <description>
+      for tuning impedance of operational space controller
+    </description>
+  </class>
+
+  <class name="franka_cartesian_controller/GainTuner" 
+        type="franka_cartesian_controller::GainTuner" 
         base_class_type="controller_interface::ControllerBase">
     <description>
       for tuning operational space controller
     </description>
   </class>
+
+  
 </library>

@@ -63,7 +63,8 @@ add_library(franka_cartesian_controller
   src/motion_primitives.cpp
   src/ros_motion_generator.cpp
   src/trajectory_generator.cpp
-  src/tuning_controller.cpp
+  src/tuning_impedance.cpp
+  src/gain_tuner.cpp
   include/franka_cartesian_controller/franka_hw_ft.h
   include/franka_cartesian_controller/utils.h
 )

@@ -1,5 +1,5 @@
-tuning_controller:
-  type: franka_cartesian_controller/TuningController
+tuning_impedance:
+  type: franka_cartesian_controller/TuningImpedance
   arm_id: panda
   joint_names:
     - panda_joint1
@@ -20,7 +20,7 @@ tuning_controller:
     ratio: 1 # D/(2*sqrt(P))
     P_nullspace: [10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0] # with M pre multiplication
 
-  bt_path: /home/nghia/franka_devel_ws/src/franka_controllers/franka_cartesian_controller/config/tuning_tree.xml
+  bt_path: /home/nghia/franka_devel_ws/src/franka_controllers/franka_cartesian_controller/config/tuning_impedance_tree.xml
 
   # position for tuning the gain for each axis
   # position_default: [0.512579, 0.00563153, 0.255188]
@@ -40,8 +40,16 @@ tuning_controller:
   # stiffness, damping estimation
   lower_force_threshold: 2
 
-collision_config:
-  lower_force_thresholds_nominal: [30.0, 30.0, 30.0, 10.0, 10.0, 10.0] # [N, N, N, Nm, Nm, Nm]
-  upper_force_thresholds_nominal: [30.0, 30.0, 30.0, 10.0, 10.0, 10.0] # [N, N, N, Nm, Nm, Nm]
-  lower_torque_thresholds_nominal: [30.0, 30.0, 25.0, 25.0, 20.0, 18.0, 12.0] # [Nm]
-  upper_torque_thresholds_nominal: [30.0, 30.0, 25.0, 25.0, 20.0, 18.0, 12.0] # [Nm]
+gain_tuner:
+  type: franka_cartesian_controller/GainTuner
+  arm_id: panda
+  joint_names:
+    - panda_joint1
+    - panda_joint2
+    - panda_joint3
+    - panda_joint4
+    - panda_joint5
+    - panda_joint6
+    - panda_joint7
+
+  control_law: pd

@@ -17,8 +17,8 @@
     <rosparam command="load" file="$(find franka_cartesian_controller)/config/netft_node.yaml" />
   </node> -->
   <!-- load motion_generator -->
-  <rosparam command="load" file="$(find franka_cartesian_controller)/config/tuning_controller.yaml" />
-  <node name="controller_spawner" pkg="controller_manager" type="spawner" respawn="false" output="screen" args="tuning_controller" />
+  <rosparam command="load" file="$(find franka_cartesian_controller)/config/tuning_config.yaml" />
+  <node name="controller_spawner" pkg="controller_manager" type="spawner" respawn="false" output="screen" args="gain_tuner" />
 
   <!-- change verbosity level -->
   <node pkg="rosservice" type="rosservice" name="set_log_level" args="call --wait /franka_control/set_logger_level 'ros.franka_cartesian_controller' 'debug'" if="$(arg debug)" />

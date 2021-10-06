@@ -80,7 +80,7 @@ class OneStepDelayNode : public DecoratorNode
 
 namespace franka_cartesian_controller
 {
-class TuningController : public controller_interface::MultiInterfaceController<
+class TuningImpedance : public controller_interface::MultiInterfaceController<
                              franka_hw::FrankaModelInterface,
                              hardware_interface::EffortJointInterface,
                              franka_hw::FrankaStateInterface,
