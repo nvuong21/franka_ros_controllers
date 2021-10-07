@@ -63,6 +63,19 @@ class MotionPrimitiveBase
   {
     controller_ = controller;
     kp_ = kp;
+    damping_ratio_ = Vector6d::Constant(damping_ratio);
+    task_frame_pos_ = Vector3d::Zero();
+    task_frame_quat_ = Quaterniond::Identity();
+    resetTimeAndStatus();
+    kFilter = 0.99;
+    status_ = MotionPrimitiveStatus::SUCCESS;
+  }
+
+  MotionPrimitiveBase(OperationalSpaceControllerPtr controller, Vector6d kp,
+                      Vector6d damping_ratio)
+  {
+    controller_ = controller;
+    kp_ = kp;
     damping_ratio_ = damping_ratio;
     task_frame_pos_ = Vector3d::Zero();
     task_frame_quat_ = Quaterniond::Identity();
@@ -70,11 +83,13 @@ class MotionPrimitiveBase
     kFilter = 0.99;
     status_ = MotionPrimitiveStatus::SUCCESS;
   }
+
   MotionPrimitiveBase(OperationalSpaceControllerPtr controller)
   {
     controller_ = controller;
     kp_ = controller_->getStiffnessVector();
-    damping_ratio_ = controller_->getDampingRatio();
+    // damping_ratio_ = controller_->getDampingRatio();
+    damping_ratio_ = Vector6d::Constant(controller->getDampingRatio());
     task_frame_pos_ = Vector3d::Zero();
     task_frame_quat_ = Quaterniond::Identity();
     resetTimeAndStatus();
@@ -114,7 +129,7 @@ class MotionPrimitiveBase
 
   // controller gain
   Vector6d kp_;
-  double damping_ratio_;
+  Vector6d damping_ratio_;
 
   double motion_time_;           // uptime of motion
   TimeSwitch termination_time_;  // time until termination
@@ -155,11 +170,20 @@ class MoveToPose : public MotionPrimitiveBase
              double damping_ratio)
       : MotionPrimitiveBase(controller, kp, damping_ratio)
   {
+    MoveToPose();
   }
   MoveToPose(OperationalSpaceControllerPtr controller)
       : MotionPrimitiveBase(controller)
   {
+    MoveToPose();
   }
+  MoveToPose(OperationalSpaceControllerPtr controller, Vector6d kp,
+             Vector6d damping_ratio)
+      : MotionPrimitiveBase(controller, kp, damping_ratio)
+  {
+    MoveToPose();
+  }
+
   ~MoveToPose() {}
 
   Vector7d step(double timestep) override;
@@ -257,6 +281,12 @@ class MoveToContact : public MotionPrimitiveBase
   {
     MoveToContact();
   }
+  MoveToContact(OperationalSpaceControllerPtr controller, Vector6d kp,
+                Vector6d damping_ratio)
+      : MotionPrimitiveBase(controller, kp, damping_ratio)
+  {
+    MoveToContact();
+  }
   ~MoveToContact() {}
 
   Vector7d step(double timestep) override;
@@ -346,6 +376,12 @@ class MoveFixedDistance : public MotionPrimitiveBase
   {
     MoveFixedDistance();
   }
+  MoveFixedDistance(OperationalSpaceControllerPtr controller, Vector6d kp,
+                    Vector6d damping_ratio)
+      : MotionPrimitiveBase(controller, kp, damping_ratio)
+  {
+    MoveFixedDistance();
+  }
   ~MoveFixedDistance() {}
 
   Vector7d step(double timestep) override;
@@ -425,6 +461,13 @@ class InsertByAdmittance : public MotionPrimitiveBase
   {
     InsertByAdmittance();
   }
+  InsertByAdmittance(OperationalSpaceControllerPtr controller, Vector6d kp,
+                     Vector6d damping_ratio)
+      : MotionPrimitiveBase(controller, kp, damping_ratio)
+  {
+    InsertByAdmittance();
+  }
+
   ~InsertByAdmittance() {}
 
   Vector7d step(double timestep) override;

@@ -20,6 +20,9 @@
   <rosparam command="load" file="$(find franka_cartesian_controller)/config/tuning_config.yaml" />
   <node name="controller_spawner" pkg="controller_manager" type="spawner" respawn="false" output="screen" args="gain_tuner" />
 
+  <!-- monitor node -->
+  <!-- <node name="controller_state_monitor" pkg="franka_cartesian_controller" type="controller_state_monitor.py" respawn="false" output="screen"/> -->
+
   <!-- change verbosity level -->
   <node pkg="rosservice" type="rosservice" name="set_log_level" args="call --wait /franka_control/set_logger_level 'ros.franka_cartesian_controller' 'debug'" if="$(arg debug)" />
 

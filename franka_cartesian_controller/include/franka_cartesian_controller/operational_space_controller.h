@@ -36,7 +36,7 @@ enum ControlLawType
   // (https://cs.stanford.edu/groups/manips/publications/pdfs/Khatib_1987_RA.pdf)
   // and section 3.3.3 of Operational Space Control: A Theoretical and Empirical
   // Comparison
-  FORCE_BASED_NULLSPACE_PRE_MUL_M = 1,
+  FORCE_BASED_DECOUPLE_NULLSPACE_PRE_MUL_M = 1,
 };
 
 // a general task space controller for franka panda robot
@@ -50,7 +50,7 @@ class OperationalSpaceController
       std::shared_ptr<franka_hw::FrankaModelHandle> model_handle, Vector6d kp,
       double damping_ratio, Vector7d kp_nullspace,
       int control_law_type = (int)
-          ControlLawType::FORCE_BASED_NULLSPACE_PRE_MUL_M);
+          ControlLawType::FORCE_BASED_DECOUPLE_NULLSPACE_PRE_MUL_M);
 
   // constructor if force torque sensor is used
   OperationalSpaceController(
@@ -60,7 +60,7 @@ class OperationalSpaceController
           ft_sensor_handle,
       Vector6d kp, double damping_ratio, Vector7d kp_nullspace,
       int control_law_type = (int)
-          ControlLawType::FORCE_BASED_NULLSPACE_PRE_MUL_M);
+          ControlLawType::FORCE_BASED_DECOUPLE_NULLSPACE_PRE_MUL_M);
 
   // dtor
   ~OperationalSpaceController() {}
@@ -194,7 +194,7 @@ class OperationalSpaceController
 
   // control laws
   Vector7d pdControl();
-  Vector7d forceBasedNullspacePreMulM();
+  Vector7d forceBasedDecoupleNullspacePreMulM();
 
   // controller states
   // command error

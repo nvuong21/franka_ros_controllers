@@ -23,11 +23,10 @@ const Matrix7d IDENTITY_7X7 = Matrix7d::Identity();
 inline void saturateTorqueRate(Vector7d& out, const Vector7d& tau_J_d,
                                const double delta_tau_max)
 {
-  Vector7d tau_d_saturated{};
   for (size_t i = 0; i < 7; i++)
   {
-    double difference = out[i] - tau_J_d[i];
-    out[i] = tau_J_d[i] +
+    double difference = out(i) - tau_J_d(i);
+    out(i) = tau_J_d(i) +
              std::max(std::min(difference, delta_tau_max), -delta_tau_max);
   }
 }
@@ -110,7 +109,7 @@ inline Vector3d quaternionDifference(Quaterniond current, Quaterniond target)
 {
   if (current.coeffs().dot(target.coeffs()) < 0)
   {
-    current.coeffs() << current.coeffs();
+    current.coeffs() << -current.coeffs();
   }
   // relative rotation in base frame
   Quaterniond quat_error(target * current.inverse());
@@ -122,6 +121,13 @@ inline Vector3d quaternionDifference(Quaterniond current, Quaterniond target)
   // check isNaN rotation
   Eigen::AngleAxisd angleaxis_error(quat_error);
   return angleaxis_error.axis() * angleaxis_error.angle();
+
+  // Quaterniond quat_error(current.inverse() * target);
+  // Matrix3d R(current);
+  // Vector3d error;
+  // error << quat_error.x(), quat_error.y(), quat_error.z();
+  // error << R * error;
+  // return error;
 }
 // transform spatial vectors (twist, wrench) to another frame
 inline Vector6d transformSpatial(const Vector6d& vecA, const Quaterniond B_q_A)

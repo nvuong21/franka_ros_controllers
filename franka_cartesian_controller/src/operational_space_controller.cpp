@@ -55,7 +55,7 @@ OperationalSpaceController::OperationalSpaceController(
   qc_.setIdentity();
   Kp_.setIdentity();
   Kd_.setZero();
-  damping_ratio_ = 0;
+  damping_ratio_ = damping_ratio;
   Kp_target_.setIdentity();
   Kd_target_.setZero();
   dq_filter_.setZero();
@@ -69,7 +69,7 @@ OperationalSpaceController::OperationalSpaceController(
   f_rs_.setZero();
   f_offset_rs_.setZero();
   // default control law to Khatib
-  control_law_type_ = (ControlLawType) control_law_type;
+  control_law_type_ = (ControlLawType)control_law_type;
 }
 
 OperationalSpaceController::OperationalSpaceController(
@@ -102,8 +102,8 @@ Vector7d OperationalSpaceController::forward(const Vector3d& pd,
     // update gain
     Kp_ = EMAFilter<Matrix6d>(Kp_, Kp_target_, alpha_);
     Kd_ = EMAFilter<Matrix6d>(Kd_, Kd_target_, alpha_);
-    // ROS_DEBUG_STREAM_THROTTLE(0.01, "Kp" << std::endl<< Kp_);
-    // ROS_DEBUG_STREAM_THROTTLE(0.01, "Kd" << std::endl<<Kd_);
+    // ROS_DEBUG_STREAM_THROTTLE(1., "Kp" << std::endl << Kp_);
+    // ROS_DEBUG_STREAM_THROTTLE(1., "Kd" << std::endl << Kd_);
 
     // update desired state
     desired_.position = pd;
@@ -148,7 +148,7 @@ Vector7d OperationalSpaceController::forward(const Vector3d& pd,
     // orientation error
     error_.tail(3) = transformation::quaternionDifference(current_.quaternion,
                                                           desired_.quaternion);
-    Vector6d error_dot_ = desired_.velocity - current_.velocity;
+    error_dot_ = desired_.velocity - current_.velocity;
 
     // position control
     if (control_law_type_ == ControlLawType::PD)
@@ -156,13 +156,13 @@ Vector7d OperationalSpaceController::forward(const Vector3d& pd,
       tau_cmd = pdControl();
     }
     else if (control_law_type_ ==
-             ControlLawType::FORCE_BASED_NULLSPACE_PRE_MUL_M)
+             ControlLawType::FORCE_BASED_DECOUPLE_NULLSPACE_PRE_MUL_M)
     {
-      tau_cmd = forceBasedNullspacePreMulM();
+      tau_cmd = forceBasedDecoupleNullspacePreMulM();
     }
     // force control
-    tau_cmd =
-        tau_cmd + jacobian_.transpose() * (IDENTITY_6X6 - S_) * desired_.force;
+    tau_cmd << tau_cmd +
+                   jacobian_.transpose() * (IDENTITY_6X6 - S_) * desired_.force;
 
     // saturate torque
     saturateTorqueRate(tau_cmd, prev_tau_cmd_, dtau_max_);
@@ -256,7 +256,8 @@ void OperationalSpaceController::updateState()
   }
   // update filter state
   Vector7d dq(Vector7d::Map(robot_state.dq.data()));
-  dq_filter_ = (1 - alpha_) * dq_filter_ + alpha_ * dq;
+  // dq_filter_ = (1 - alpha_) * dq_filter_ + alpha_ * dq;
+  dq_filter_ = dq;
   Vector6d force;
   if (useForceTorqueSensor)
   {
@@ -360,7 +361,8 @@ void OperationalSpaceController::setGain(const Vector6d& kp,
   // set Kp_ as type diagonal matrix and remove setIdentity
   // damping_ratio_ = damping_ratio;
   Kp_target_ = Eigen::DiagonalMatrix<double, 6>(kp);
-  Kd_target_ = Eigen::DiagonalMatrix<double, 6>(2 * damping_ratio.cwiseProduct(kp));
+  Kd_target_ = Eigen::DiagonalMatrix<double, 6>(
+      2 * damping_ratio.cwiseProduct(kp.cwiseSqrt()));
 }
 
 void OperationalSpaceController::setReferenceJointNullspace()
@@ -369,7 +371,7 @@ void OperationalSpaceController::setReferenceJointNullspace()
   theta_reference_ = Vector7d::Map(state.q.data());
 }
 
-Vector7d OperationalSpaceController::forceBasedNullspacePreMulM()
+Vector7d OperationalSpaceController::forceBasedDecoupleNullspacePreMulM()
 {
   // position control
   // Vector6d u_position = inertia_ee_ * S_ * (Kp_ * error_ + Kd_ *
@@ -432,7 +434,8 @@ Vector7d OperationalSpaceController::forceBasedNullspacePreMulM()
 Vector7d OperationalSpaceController::pdControl()
 {
   Vector7d tau_cmd =
-      jacobian_.transpose() * S_ * (Kp_ * error_ + Kd_ * error_dot_) + coriolis_;
+      jacobian_.transpose() * S_ * (Kp_ * error_ + Kd_ * error_dot_) +
+      coriolis_;
   return tau_cmd;
 }
 

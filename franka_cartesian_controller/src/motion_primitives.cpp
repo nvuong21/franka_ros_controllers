@@ -21,11 +21,13 @@ Vector7d MoveToPose::step(double timestep)
 
   if (motion_time_ > max_duration_)
   {
+    // ROS_DEBUG_ONCE("Done MoveToPose");
     status_ = MotionPrimitiveStatus::FAIL;
   }
   else if (is_trajectory_end_ && position_error.norm() < kPositionFinished &&
            orientation_error.norm() < kOrientationFinished)
   {
+    // ROS_DEBUG_ONCE("Done MoveToPose");
     status_ = MotionPrimitiveStatus::SUCCESS;
   }
   // else
@@ -42,7 +44,7 @@ Vector7d MoveToPose::step(double timestep)
   Vector7d tau_cmd;
   Vector3d pd;
   Quaterniond qd;
-  if (status_ == MotionPrimitiveStatus::EXECUTING)
+  if (status_ == MotionPrimitiveStatus::EXECUTING && !is_trajectory_end_)
   {
     is_trajectory_end_ =
         traj_gen_.update(pd, qd, controller_->getPositionCommand(),
@@ -52,7 +54,8 @@ Vector7d MoveToPose::step(double timestep)
   {
     pd = controller_->getPositionCommand();
     qd = controller_->getOrientationCommand();
-    termination_time_.set(motion_time_);
+    if (status_ != MotionPrimitiveStatus::EXECUTING)
+      termination_time_.set(motion_time_);
   }
   tau_cmd = controller_->forward(pd, qd);
   // ROS_DEBUG_STREAM_THROTTLE(0.5, "tau_cmd" << std::endl << tau_cmd);

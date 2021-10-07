@@ -10,6 +10,7 @@ from franka_cartesian_controller.msg import (
 
 class GainTuningMonitor:
     def __init__(self) -> None:
+        rospy.init_node("gain_tuning_monitor")
         self.motion_type = rospy.get_param("/gain_tuner/motion")
         print(self.motion_type)
         # controller state subscriber
@@ -61,27 +62,41 @@ class GainTuningMonitor:
         self._motion_status = msg.status
 
     def calc_error(self):
-        if self.motion_type == "linear":
-            if self._motion_status == MotionPrimitiveInfo.STATUS_EXECUTING:
-                self._get_error = 5
-            if (
-                self._motion_status != MotionPrimitiveInfo.STATUS_EXECUTING
-                and self._get_error > 0
-            ):
-                self._pos_error.append(self._controller_state["error"])
-                self._get_error -= 1
-        else:
-            self._pos_error.append(self._controller_state["error"])
+        if self._controller_state["error"] is not None:
+            error = np.zeros(6)
+            error[:3] = np.array(self._controller_state["error"])[:3] * 1000
+            error[3:] = np.array(self._controller_state["error"])[3:] * 180 / np.pi
+
+            if self.motion_type == "linear":
+                if self._motion_status == MotionPrimitiveInfo.STATUS_EXECUTING:
+                    self._get_error = 5
+                if (
+                    self._motion_status != MotionPrimitiveInfo.STATUS_EXECUTING
+                    and self._get_error > 0
+                ):
+                    self._pos_error.append(error)
+                    self._get_error -= 1
+            else:
+                self._pos_error.append(error)
 
     def start_loop(self):
         i = 0
         while True:
             self.calc_error()
-            if len(self._pos_error) > 0 and i % 1000 == 0:
+            if len(self._pos_error) > 1 and i % 500 == 0:
                 print(
                     f"Average position error {np.average(self._pos_error,axis=0)}"
                 )
                 print(
                     f"Position error variance {np.var(self._pos_error, axis=0)}"
                 )
+                print(f"Current position error {self._pos_error[-1]}")
             i += 1
+            rospy.sleep(1e-3)
+            if rospy.is_shutdown():
+                break
+
+
+if __name__ == "__main__":
+    gain_tuning = GainTuningMonitor()
+    gain_tuning.start_loop()

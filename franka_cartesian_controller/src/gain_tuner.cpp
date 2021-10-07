@@ -23,6 +23,9 @@ bool GainTuner::init(hardware_interface::RobotHW* robot_hw,
   controller_nh.getParam("quatB", quatB);
   controller_nh.getParam("publish_rate", publish_rate);
   controller_nh.getParam("control_law", control_law);
+
+  ROS_DEBUG_STREAM("motion type " << motion_type_);
+
   publish_rate_ = franka_hw::TriggerRate(publish_rate);
   posA_ = Vector3d::Map(posA.data());
   posB_ = Vector3d::Map(posB.data());
@@ -40,10 +43,10 @@ bool GainTuner::init(hardware_interface::RobotHW* robot_hw,
   {
     control_law_type = os_controller::ControlLawType::PD;
   }
-  else if (control_law == "force_pre_mul")
+  else if (control_law == "force_decouple_pre_mul")
   {
     control_law_type =
-        os_controller::ControlLawType::FORCE_BASED_NULLSPACE_PRE_MUL_M;
+        os_controller::ControlLawType::FORCE_BASED_DECOUPLE_NULLSPACE_PRE_MUL_M;
   }
 
   // hardware handle
@@ -61,7 +64,8 @@ bool GainTuner::init(hardware_interface::RobotHW* robot_hw,
       model_interface->getHandle(arm_id + "_model"));
 
   controller_ = std::make_shared<os_controller::OperationalSpaceController>(
-      state_handle_, model_handle_, kP, gain_ratio, kP_nullspace, control_law_type);
+      state_handle_, model_handle_, kP, gain_ratio, kP_nullspace,
+      control_law_type);
   move_to_pose_motion_ =
       std::make_shared<motion_primitive::MoveToPose>(controller_);
   // publisher
@@ -82,7 +86,7 @@ void GainTuner::starting(const ros::Time&)
 {
   controller_->start();
   controller_->updateState();
-  motion_primitive::MoveToPose motion;
+  motion_primitive::MoveToPose motion(controller_);
   if (motion_type_ == "sin")
   {
     Vector3d eef_pos = controller_->getPositionFeedback();
@@ -99,40 +103,41 @@ void GainTuner::starting(const ros::Time&)
   }
   else if (motion_type_ == "linear")
   {
-    motion.setParam(posA_, quatA_, 0.05, 5);
+    motion.setParam(posA_, quatA_, linear_speed_factor_, 5);
     isWaypointA = false;
   }
   move_to_pose_motion_ = std::make_shared<motion_primitive::MoveToPose>(motion);
+  ROS_DEBUG_STREAM("move_to_pose done "<< move_to_pose_motion_->isDone());
   elapsed_time_ = 0;
   delay_steps_ = 1000;
 }
 
-void GainTuner::update(const ros::Time&, const ros::Duration& period)
+void GainTuner::update(const ros::Time& now, const ros::Duration& period)
 {
   elapsed_time_ += period.toSec();
   // set gain
-  controller_->setGain(server_kp_, server_dr_);
+  // controller_->setGain(server_kp_, server_dr_);
   Vector7d tau_cmd;
   tau_cmd.setZero();
   if (motion_type_ == "linear")
   {
     // check motion done
-    if (move_to_pose_motion_->isDone())
-    {
-      delay_steps_ -= 1;
-      if (delay_steps_ <= 0)
-      {
-        delay_steps_ = 1000;
-        toggleBool(isWaypointA);
-        motion_primitive::MoveToPose motion;
-        if (isWaypointA)
-          motion.setParam(posA_, quatA_, 0.05, 5);
-        else
-          motion.setParam(posB_, quatB_, 0.05, 5);
-        move_to_pose_motion_ =
-            std::make_shared<motion_primitive::MoveToPose>(motion);
-      }
-    }
+    // if (move_to_pose_motion_->isDone())
+    // {
+    //   delay_steps_ -= 1;
+    //   if (delay_steps_ <= 0)
+    //   {
+    //     delay_steps_ = 1000;
+    //     toggleBool(isWaypointA);
+    //     motion_primitive::MoveToPose motion(controller_, server_kp_, server_dr_);
+    //     if (isWaypointA)
+    //       motion.setParam(posA_, quatA_, linear_speed_factor_, 5);
+    //     else
+    //       motion.setParam(posB_, quatB_, linear_speed_factor_, 5);
+    //     move_to_pose_motion_ =
+    //         std::make_shared<motion_primitive::MoveToPose>(motion);
+    //   }
+    // }
     tau_cmd = move_to_pose_motion_->step(period.toSec());
   }
   else if (motion_type_ == "sin")
@@ -166,11 +171,12 @@ void GainTuner::update(const ros::Time&, const ros::Duration& period)
     controller_->updateState();
     tau_cmd = controller_->forward(pd, quat_reference_, vd);
   }
-
+  
   for (size_t i = 0; i < 7; i++)
   {
     joint_handles_[i].setCommand(tau_cmd(i));
   }
+  publish(elapsed_time_);
 }
 
 void GainTuner::tuningParamCallback(
@@ -185,15 +191,15 @@ void GainTuner::tuningParamCallback(
   ROS_DEBUG_STREAM("dr: " << server_dr_.transpose());
 }
 
-void GainTuner::publish()
+void GainTuner::publish(const double& now)
 {
   if (publish_rate_())
   {
     if (controller_state_publisher_.trylock())
     {
       auto& msg = controller_state_publisher_.msg_;
-      // msg.header.stamp = time_data_.readFromRT()->time;
-      // msg.uptime = time_data_.readFromRT()->uptime.toSec();
+      msg.header.stamp = ros::Time::now();
+      msg.uptime = now;
       controller_->getPositionFeedback(msg.current.position);
       controller_->getOrientationFeedback(msg.current.quaternion);
       controller_->getEulerAnglesFeedback(msg.current.euler_angles);
@@ -212,7 +218,7 @@ void GainTuner::publish()
     if (mp_status_publisher_.trylock())
     {
       auto& msg = mp_status_publisher_.msg_;
-      // msg.header.stamp = time_data_.readFromNonRT()->time;
+      msg.header.stamp = ros::Time::now();
       // msg.uptime = time_data_.readFromNonRT()->uptime.toSec();
       // msg.type = curr_motion_ptr_->getType();
       msg.status = move_to_pose_motion_->getMotionStatus();

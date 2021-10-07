@@ -11,7 +11,7 @@ tuning_impedance:
     - panda_joint7
   # publish_rate: 500
 
-  # control law, can be [pd, force_based_nullspace_pre_mul_M]
+  # control law, can be [pd, force_decouple_pre_mul]
   control_law: pd
 
   # default gain
@@ -52,12 +52,14 @@ gain_tuner:
     - panda_joint6
     - panda_joint7
   publish_rate: 500
-  control_law: force_pre_mul # pd, force_pre_mul
+  # control_law: force_decouple_pre_mul # pd, force_decouple_pre_mul
+  control_law: pd # pd, force_decouple_pre_mul
 
   gain:
-    P: [100.0, 100.0, 100.0, 50.0, 50., 50.]
+    P: [200.0, 200.0, 200.0, 10.0, 10., 10.]
     ratio: 1 # D/(2*sqrt(P))
     P_nullspace: [10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0] # with M pre multiplication
+    # P_nullspace: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0] # with M pre multiplication
 
   # motion type
   # - "linear": moving back and forth between 2 points
@@ -66,7 +68,11 @@ gain_tuner:
   # for "sin" motion
   plane: "xz"
   # for "linear" motion
-  posA: [0, 0, 0]
-  quatA: [-0.08693456, 0.98859858, -0.08693456, 0.08693456] # +10 deg
-  posB: [0, 0, 0]
-  quatB: [0.08693456, 0.98859858, 0.08693456, -0.08693456] # -10 deg
+  # posA: [0.256591, -0.050432245, 0.436575]
+  posA: [0.306591, -0.000432245, 0.486575]
+  # quatA: [-0.08693456, 0.98859858, -0.08693456, 0.08693456] # +10 deg
+  quatA: [0, 1.0, 0, 0] # +10 deg
+  # posB: [0.356591, 0.050432245, 0.536575]
+  posB: [0.306591, -0.000432245, 0.486575]
+  # quatB: [0.08693456, 0.98859858, 0.08693456, -0.08693456] # -10 deg
+  quatB: [0, 1.0, 0, 0] # +10 deg

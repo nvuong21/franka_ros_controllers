@@ -27,7 +27,7 @@ class GainTuner : public controller_interface::MultiInterfaceController<
   void update(const ros::Time&, const ros::Duration& period) override;
 
  private:
-  void publish();
+  void publish(const double& time);
   // joint handles to send command
   std::shared_ptr<franka_hw::FrankaStateHandle> state_handle_;
   std::shared_ptr<franka_hw::FrankaModelHandle> model_handle_;
@@ -56,6 +56,7 @@ class GainTuner : public controller_interface::MultiInterfaceController<
   std::string motion_type_, motion_plane_;
   Vector3d posA_, posB_;
   Quaterniond quatA_, quatB_;
+  const double linear_speed_factor_ = 0.05;
   int delay_steps_;
   // sin
   double pos_reference_;
