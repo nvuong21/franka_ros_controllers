@@ -86,6 +86,7 @@ class OperationalSpaceController
   // setters
   void setGain(const Vector6d& kp) { setGain(kp, 1.0); }
   void setGain(const Vector6d& kp, const double& damping_ratio);
+  void setGain(const Vector6d& kp, const Vector6d& damping_ratio);
   void setReferenceJointNullspace();
   // getters
   Vector6d getStiffnessVector() { return Kp_.diagonal(); }

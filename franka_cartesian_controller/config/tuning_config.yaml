@@ -29,8 +29,8 @@ tuning_impedance:
   # position_neg_z: [0.512579,0.00563153,0.155188]
   # position_pos_x: [0, 0, 0]
   # position_pos_y: [0, 0, 0]
-  position_x: [0.488122,-0.00772985,0.134088]
-  position_y: [0.530018,-0.117559,0.132694]
+  position_x: [0.488122, -0.00772985, 0.134088]
+  position_y: [0.530018, -0.117559, 0.132694]
   position_z: [0.512579, 0.00563153, 0.155188]
   reset_height: 0.150979
 
@@ -51,5 +51,22 @@ gain_tuner:
     - panda_joint5
     - panda_joint6
     - panda_joint7
+  publish_rate: 500
+  control_law: force_pre_mul # pd, force_pre_mul
 
-  control_law: pd
+  gain:
+    P: [100.0, 100.0, 100.0, 50.0, 50., 50.]
+    ratio: 1 # D/(2*sqrt(P))
+    P_nullspace: [10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0] # with M pre multiplication
+
+  # motion type
+  # - "linear": moving back and forth between 2 points
+  # - "sin": tracking a sine trajectory
+  motion: "linear"
+  # for "sin" motion
+  plane: "xz"
+  # for "linear" motion
+  posA: [0, 0, 0]
+  quatA: [-0.08693456, 0.98859858, -0.08693456, 0.08693456] # +10 deg
+  posB: [0, 0, 0]
+  quatB: [0.08693456, 0.98859858, 0.08693456, -0.08693456] # -10 deg

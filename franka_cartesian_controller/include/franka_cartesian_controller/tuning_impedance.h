@@ -9,7 +9,7 @@
 #pragma once
 #include <controller_interface/multi_interface_controller.h>
 #include <dynamic_reconfigure/server.h>
-#include <franka_cartesian_controller/TuningControllerConfig.h>
+#include <franka_cartesian_controller/TuningImpedanceConfig.h>
 #include <franka_cartesian_controller/motion_primitives.h>
 #include <franka_cartesian_controller/operational_space_controller.h>
 #include <franka_hw/franka_model_interface.h>
@@ -132,11 +132,11 @@ class TuningImpedance : public controller_interface::MultiInterfaceController<
 
   // dynamic reconfigure
   std::unique_ptr<dynamic_reconfigure::Server<
-      franka_cartesian_controller::TuningControllerConfig>>
+      franka_cartesian_controller::TuningImpedanceConfig>>
       dynamic_server_tuning_params_;
   ros::NodeHandle dynamic_reconfigure_node_;
   void tuningParamCallback(
-      franka_cartesian_controller::TuningControllerConfig& config,
+      franka_cartesian_controller::TuningImpedanceConfig& config,
       uint32_t level);
   int server_request_;  // 0: default, hole at default position, 1:
                         // tune x axis, 2: tune y axis, 3: tune z axis

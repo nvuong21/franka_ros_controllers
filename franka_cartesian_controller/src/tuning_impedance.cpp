@@ -148,7 +148,7 @@ bool TuningImpedance::init(hardware_interface::RobotHW* robot_hw,
   dynamic_reconfigure_node_ = ros::NodeHandle("dynamic_reconfigure_node");
   dynamic_server_tuning_params_.reset(
       new dynamic_reconfigure::Server<
-          franka_cartesian_controller::TuningControllerConfig>(
+          franka_cartesian_controller::TuningImpedanceConfig>(
           dynamic_reconfigure_node_));
   dynamic_server_tuning_params_->setCallback(
       std::bind(&TuningImpedance::tuningParamCallback, this,
@@ -323,7 +323,7 @@ void TuningImpedance::update(const ros::Time&, const ros::Duration& period)
 }
 
 void TuningImpedance::tuningParamCallback(
-    franka_cartesian_controller::TuningControllerConfig& config, uint32_t level)
+    franka_cartesian_controller::TuningImpedanceConfig& config, uint32_t level)
 {
   // set gain target
   server_kP_linear_ << config.px, config.py, config.pz;

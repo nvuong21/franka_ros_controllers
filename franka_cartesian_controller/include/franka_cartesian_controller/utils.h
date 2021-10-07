@@ -32,6 +32,16 @@ inline void saturateTorqueRate(Vector7d& out, const Vector7d& tau_J_d,
   }
 }
 
+inline void toggleBool(bool& input)
+{
+  if (input)
+  {
+    input = false;
+  }
+  else
+    input = true;
+}
+
 // simple exponential moving average filter
 template <class T>
 inline T EMAFilter(const T& signal, const T& target, const double& alpha)

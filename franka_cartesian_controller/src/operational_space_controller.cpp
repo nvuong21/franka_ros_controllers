@@ -354,6 +354,15 @@ void OperationalSpaceController::setGain(const Vector6d& kp,
   Kd_target_ = 2 * damping_ratio * Kp_target_.cwiseSqrt();
 }
 
+void OperationalSpaceController::setGain(const Vector6d& kp,
+                                         const Vector6d& damping_ratio)
+{
+  // set Kp_ as type diagonal matrix and remove setIdentity
+  // damping_ratio_ = damping_ratio;
+  Kp_target_ = Eigen::DiagonalMatrix<double, 6>(kp);
+  Kd_target_ = Eigen::DiagonalMatrix<double, 6>(2 * damping_ratio.cwiseProduct(kp));
+}
+
 void OperationalSpaceController::setReferenceJointNullspace()
 {
   franka::RobotState state = state_handle_->getRobotState();
