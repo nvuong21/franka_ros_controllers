@@ -143,10 +143,12 @@ class MoveToPose : public MotionPrimitiveBase
              Vector6d kp, double damping_ratio)
       : MotionPrimitiveBase(controller, kp, damping_ratio)
   {
+    MoveToPose();
   }
   MoveToPose(std::shared_ptr<OperationalSpaceController> controller)
       : MotionPrimitiveBase(controller)
   {
+    MoveToPose();
   }
   ~MoveToPose() {}
 

@@ -26,8 +26,8 @@ inline void saturateTorqueRate(Vector7d& out, const Vector7d& tau_J_d,
   Vector7d tau_d_saturated{};
   for (size_t i = 0; i < 7; i++)
   {
-    double difference = out[i] - tau_J_d[i];
-    out[i] = tau_J_d[i] +
+    double difference = out(i) - tau_J_d(i);
+    out(i) = tau_J_d(i) +
              std::max(std::min(difference, delta_tau_max), -delta_tau_max);
   }
 }

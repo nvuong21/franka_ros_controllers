@@ -57,7 +57,7 @@ Vector7d OperationalSpaceController::forward(const Vector3d& pd,
     // orientation error
     error_.tail(3) = transformation::quaternionDifference(current_.quaternion,
                                                           desired_.quaternion);
-    Vector6d error_dot_ = desired_.velocity - current_.velocity;
+    error_dot_ = desired_.velocity - current_.velocity;
     // position control
     // Vector6d u_position = inertia_ee_ * S_ * (Kp_ * error_ + Kd_ *
     // error_dot_);
