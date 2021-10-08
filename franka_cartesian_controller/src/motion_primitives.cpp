@@ -109,7 +109,8 @@ Vector7d MoveToContact::step(double timestep)
   // update motion status
   controller_->updateState();
   double f_proj = controller_->getForceFeedback().dot(direction_);
-  ROS_DEBUG_STREAM_THROTTLE(0.5, "f_proj " << f_proj);
+  // ROS_DEBUG_STREAM_THROTTLE(0.5, "f_proj " << f_proj);
+  // ROS_DEBUG_STREAM_THROTTLE(0.5, "f " << controller_->getForceFeedback());
   if (motion_time_ > max_duration_)
   {
     status_ = MotionPrimitiveStatus::FAIL;

@@ -3,18 +3,35 @@
     name="main_tree">
     <Sequence>
       <ForceSuccess>
-        <SubTree ID="UpdateRequest" />
+        <SubTree ID="UpdateRequest"
+          is_status_change_ext="is_status_change"/>
       </ForceSuccess>
-      <SubTree ID="MainFlow" />
+      <Sequence>
+        <Inverter>
+          <Sequence>
+            <!-- reset the whole tree when request changes -->
+            <Action ID="CheckRequestChange"
+              is_status_change_in="{is_status_change}"/>
+            <!-- if status change then reset it -->
+            <SetBlackboard output_key="is_status_change"
+              value="0" />
+          </Sequence>
+        </Inverter>
+        <SubTree ID="MainFlow" />
+      </Sequence>
     </Sequence>
   </BehaviorTree>
 
   <BehaviorTree ID="UpdateRequest">
+
     <Sequence>
+      <SetBlackboard output_key="is_status_change_ext"
+        value="0" />
       <Inverter>
         <Condition ID="IsMotionRunning" />
       </Inverter>
-      <Action ID="SetRequest" />
+      <Action ID="SetRequest"
+        is_status_change_out="{is_status_change_ext}"/>
     </Sequence>
   </BehaviorTree>
 
@@ -22,83 +39,96 @@
     <Fallback>
       <!-- TUNE X -->
       <Sequence>
-        <SetBlackboard output_key="tuneX_m1_target_pos"
-          value="0.488122 -0.00772985 0.134088" />
-        <SetBlackboard output_key="tuneX_m1_target_quat"
-          value="0 1.0 0 0" />
-        <SetBlackboard output_key="tuneX_m1_linear_speed"
-          value="0.05" />
-        <SetBlackboard output_key="tuneX_m1_rotation_speed"
-          value="0.5" />
-        <SetBlackboard output_key="tuneX_m1_max_time"
-          value="2" />
-        <SetBlackboard output_key="tuneX_m2_axis"
-          value="1 0 0" />
-        <SetBlackboard output_key="tuneX_m2_motion_type"
-          value="translate" />
-        <SetBlackboard output_key="tuneX_m2_speed"
-          value="0.005" />
-        <SetBlackboard output_key="tuneX_m2_force_thresh"
-          value="10" />
-        <SetBlackboard output_key="tuneX_m2_max_time"
-          value="2" />
 
         <Condition ID="CheckTuneX" />
         <!-- <SubTree ID="Tune" movetopose_p1_ext="tuneX_mtp_p1" movetopose_p2_ext="tuneX_mtp_p2" movetopose_p3_ext="tuneX_mtp_p3"Tomoveuntilcontact_p1_ext="tuneX_mtc_p1"Tomoveuntilcontact_p2_ext="tuneX_mtc_p2"/> -->
-        <SubTree ID="Tune"
-          m1_target_pos_ext="tuneX_m1_target_pos"
-          m1_target_quat_ext="tuneX_m1_target_quat"
-          m1_linear_speed_ext="tuneX_m1_linear_speed"
-          m1_rotation_speed_ext="tuneX_m1_rotation_speed"
-          m1_max_time_ext="tuneX_m1_max_time"
-          m2_axis_ext="tuneX_m2_axis"
-          m2_motion_type_ext="tuneX_m2_motion_type"
-          m2_speed_ext="tuneX_m2_speed"
-          m2_force_thresh_ext="tuneX_m2_force_thresh"
-          m2_max_time_ext="tuneX_m2_max_time"/>
+        <SequenceStar>
+          <SetBlackboard output_key="tuneX_m1_target_posA"
+            value="0.437074 -0.0431006 0.15" />
+          <SetBlackboard output_key="tuneX_m1_target_posB"
+            value="0.457074 -0.0431006 0.120367" />
+          <SetBlackboard output_key="tuneX_m1_target_quat"
+            value="0 1.0 0 0" />
+          <SetBlackboard output_key="tuneX_m1_linear_speed"
+            value="0.05" />
+          <SetBlackboard output_key="tuneX_m1_rotation_speed"
+            value="0.5" />
+          <SetBlackboard output_key="tuneX_m1_max_time"
+            value="2" />
+          <SetBlackboard output_key="tuneX_m2_axis"
+            value="1 0 0" />
+          <SetBlackboard output_key="tuneX_m2_motion_type"
+            value="translate" />
+          <SetBlackboard output_key="tuneX_m2_speed"
+            value="0.005" />
+          <SetBlackboard output_key="tuneX_m2_force_thresh"
+            value="10" />
+          <SetBlackboard output_key="tuneX_m2_max_time"
+            value="2" />
+
+          <!-- reset the tree if the sequence stop in between -->
+          <SubTree ID="Tune"
+            m1_target_posA_ext="tuneX_m1_target_posA"
+            m1_target_posB_ext="tuneX_m1_target_posB"
+            m1_target_quat_ext="tuneX_m1_target_quat"
+            m1_linear_speed_ext="tuneX_m1_linear_speed"
+            m1_rotation_speed_ext="tuneX_m1_rotation_speed"
+            m1_max_time_ext="tuneX_m1_max_time"
+            m2_axis_ext="tuneX_m2_axis"
+            m2_motion_type_ext="tuneX_m2_motion_type"
+            m2_speed_ext="tuneX_m2_speed"
+            m2_force_thresh_ext="tuneX_m2_force_thresh"
+            m2_max_time_ext="tuneX_m2_max_time"/>
+        </SequenceStar>
       </Sequence>
       <!-- TUNE Y -->
       <Sequence>
-        <SetBlackboard output_key="tuneY_m1_target_pos"
-          value="0.530018 -0.117559 0.132694" />
-        <SetBlackboard output_key="tuneY_m1_target_quat"
-          value="0 1.0 0 0" />
-        <SetBlackboard output_key="tuneY_m1_linear_speed"
-          value="0.05" />
-        <SetBlackboard output_key="tuneY_m1_rotation_speed"
-          value="0.5" />
-        <SetBlackboard output_key="tuneY_m1_max_time"
-          value="2" />
-        <SetBlackboard output_key="tuneY_m2_axis"
-          value="0 1 0" />
-        <SetBlackboard output_key="tuneY_m2_motion_type"
-          value="translate" />
-        <SetBlackboard output_key="tuneY_m2_speed"
-          value="0.005" />
-        <SetBlackboard output_key="tuneY_m2_force_thresh"
-          value="10" />
-        <SetBlackboard output_key="tuneY_m2_max_time"
-          value="2" />
 
         <Condition ID="CheckTuneY" />
         <!-- <SubTree ID="Tune" movetopose_p1_ext="tuneY_mtp_p1" movetopose_p2_ext="tuneY_mtp_p2" movetopose_p3_ext="tuneY_mtp_p3"Tomoveuntilcontact_p1_ext="tuneY_mtc_p1"Tomoveuntilcontact_p2_ext="tuneY_mtc_p2"/> -->
-        <SubTree ID="Tune"
-          m1_target_pos_ext="tuneY_m1_target_pos"
-          m1_target_quat_ext="tuneY_m1_target_quat"
-          m1_linear_speed_ext="tuneY_m1_linear_speed"
-          m1_rotation_speed_ext="tuneY_m1_rotation_speed"
-          m1_max_time_ext="tuneY_m1_max_time"
-          m2_axis_ext="tuneY_m2_axis"
-          m2_motion_type_ext="tuneY_m2_motion_type"
-          m2_speed_ext="tuneY_m2_speed"
-          m2_force_thresh_ext="tuneY_m2_force_thresh"
-          m2_max_time_ext="tuneY_m2_max_time"/>
+        <SequenceStar>
+          <SetBlackboard output_key="tuneY_m1_target_posA"
+            value="0.520657 -0.130507 0.15" />
+          <SetBlackboard output_key="tuneY_m1_target_posB"
+            value="0.520657 -0.110507 0.122343" />
+          <SetBlackboard output_key="tuneY_m1_target_quat"
+            value="0 1.0 0 0" />
+          <SetBlackboard output_key="tuneY_m1_linear_speed"
+            value="0.05" />
+          <SetBlackboard output_key="tuneY_m1_rotation_speed"
+            value="0.5" />
+          <SetBlackboard output_key="tuneY_m1_max_time"
+            value="2" />
+          <SetBlackboard output_key="tuneY_m2_axis"
+            value="0 1 0" />
+          <SetBlackboard output_key="tuneY_m2_motion_type"
+            value="translate" />
+          <SetBlackboard output_key="tuneY_m2_speed"
+            value="0.005" />
+          <SetBlackboard output_key="tuneY_m2_force_thresh"
+            value="10" />
+          <SetBlackboard output_key="tuneY_m2_max_time"
+            value="2" />
+
+          <SubTree ID="Tune"
+            m1_target_posA_ext="tuneY_m1_target_posA"
+            m1_target_posB_ext="tuneY_m1_target_posB"
+            m1_target_quat_ext="tuneY_m1_target_quat"
+            m1_linear_speed_ext="tuneY_m1_linear_speed"
+            m1_rotation_speed_ext="tuneY_m1_rotation_speed"
+            m1_max_time_ext="tuneY_m1_max_time"
+            m2_axis_ext="tuneY_m2_axis"
+            m2_motion_type_ext="tuneY_m2_motion_type"
+            m2_speed_ext="tuneY_m2_speed"
+            m2_force_thresh_ext="tuneY_m2_force_thresh"
+            m2_max_time_ext="tuneY_m2_max_time"/>
+        </SequenceStar>
       </Sequence>
 
       <!-- TUNE Z -->
       <Sequence>
         <SetBlackboard output_key="tuneZ_m1_target_pos"
-          value="0.512579, 0.00563153, 0.155188" />
+          value="0.515939 -0.0449288 0.144278" />
         <SetBlackboard output_key="tuneZ_m1_target_quat"
           value="0 1.0 0 0" />
         <SetBlackboard output_key="tuneZ_m1_linear_speed"
@@ -108,7 +138,7 @@
         <SetBlackboard output_key="tuneZ_m1_max_time"
           value="2" />
         <SetBlackboard output_key="tuneZ_m2_axis"
-          value="0 1 0" />
+          value="0 0 -1" />
         <SetBlackboard output_key="tuneZ_m2_motion_type"
           value="translate" />
         <SetBlackboard output_key="tuneZ_m2_speed"
@@ -121,7 +151,8 @@
         <Condition ID="CheckTuneZ" />
         <!-- <SubTree ID="Tune" movetopose_p1_ext="tuneZ_mtp_p1" movetopose_p2_ext="tuneZ_mtp_p2" movetopose_p3_ext="tuneZ_mtp_p3"Tomoveuntilcontact_p1_ext="tuneZ_mtc_p1"Tomoveuntilcontact_p2_ext="tuneZ_mtc_p2"/> -->
         <SubTree ID="Tune"
-          m1_target_pos_ext="tuneZ_m1_target_pos"
+          m1_target_posA_ext="tuneZ_m1_target_pos"
+          m1_target_posB_ext="tuneZ_m1_target_pos"
           m1_target_quat_ext="tuneZ_m1_target_quat"
           m1_linear_speed_ext="tuneZ_m1_linear_speed"
           m1_rotation_speed_ext="tuneZ_m1_rotation_speed"
@@ -143,7 +174,7 @@
   <BehaviorTree ID="ReturnToDefault">
     <SequenceStar>
       <SetBlackboard output_key="default_target_pos"
-        value="0.512579 0.00563153 0.255188" />
+        value="0.515939 -0.0449288 0.239278" />
       <SetBlackboard output_key="default_target_quat"
         value="0 1 0 0.0" />
       <SetBlackboard output_key="default_linear_speed"
@@ -171,8 +202,10 @@
 
   <BehaviorTree ID="Tune">
     <SequenceStar>
-      <SetBlackboard output_key="m1_target_pos"
-        value="{m1_target_pos_ext}" />
+      <SetBlackboard output_key="m1_target_posA"
+        value="{m1_target_posA_ext}" />
+      <SetBlackboard output_key="m1_target_posB"
+        value="{m1_target_posB_ext}" />
       <SetBlackboard output_key="m1_target_quat"
         value="{m1_target_quat_ext}" />
       <SetBlackboard output_key="m1_linear_speed"
@@ -195,9 +228,23 @@
       <OneStepDelay>
         <SubTree ID="Reset"/>
       </OneStepDelay>
+
+      <Action ID="InitializeMoveToPose"
+        target_pos="{m1_target_posA}"
+        target_quat="0 1.0 0 0"
+        linear_speed="0.05"
+        rotation_speed="0.5"
+        max_time="2"/>
+      <OneStepDelay>
+        <Sequence>
+          <Action ID="StepMoveToPose" />
+          <Condition ID="IsDoneMoveToPose" />
+        </Sequence>
+      </OneStepDelay>
+
       <OneStepDelay>
         <SubTree ID="MoveToPose"
-          target_pos_ext="m1_target_pos"
+          target_pos_ext="m1_target_posB"
           target_quat_ext="m1_target_quat"
           linear_speed_ext="m1_linear_speed"
           rotation_speed_ext="m1_rotation_speed"

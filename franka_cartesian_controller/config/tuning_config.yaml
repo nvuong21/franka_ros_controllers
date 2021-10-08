@@ -21,6 +21,7 @@ tuning_impedance:
     P_nullspace: [10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0] # with M pre multiplication
 
   bt_path: /home/nghia/franka_devel_ws/src/franka_controllers/franka_cartesian_controller/config/tuning_impedance_tree.xml
+  bt_log: false
 
   # position for tuning the gain for each axis
   # position_default: [0.512579, 0.00563153, 0.255188]
@@ -29,10 +30,10 @@ tuning_impedance:
   # position_neg_z: [0.512579,0.00563153,0.155188]
   # position_pos_x: [0, 0, 0]
   # position_pos_y: [0, 0, 0]
-  position_x: [0.488122, -0.00772985, 0.134088]
-  position_y: [0.530018, -0.117559, 0.132694]
-  position_z: [0.512579, 0.00563153, 0.155188]
-  reset_height: 0.150979
+  # position_x: [0.488122, -0.00772985, 0.134088]
+  # position_y: [0.530018, -0.117559, 0.132694]
+  # position_z: [0.512579, 0.00563153, 0.155188]
+  reset_height: 0.15
 
   # maximum force
   max_force: 10 #N

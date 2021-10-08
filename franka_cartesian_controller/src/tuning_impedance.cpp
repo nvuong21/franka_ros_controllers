@@ -1,7 +1,6 @@
+#include <behaviortree_cpp_v3/bt_factory.h>
 #include <franka_cartesian_controller/tuning_impedance.h>
 #include <pluginlib/class_list_macros.h>
-#include <behaviortree_cpp_v3/bt_factory.h>
-
 
 namespace BT
 {
@@ -54,15 +53,16 @@ NodeStatus OneStepDelayNode::tick()
 namespace franka_cartesian_controller
 {
 bool TuningImpedance::init(hardware_interface::RobotHW* robot_hw,
-                            ros::NodeHandle& root_nh,
-                            ros::NodeHandle& controller_nh)
+                           ros::NodeHandle& root_nh,
+                           ros::NodeHandle& controller_nh)
 {
   // read yaml
-  std::string arm_id, bt_path;
+  std::string arm_id;
   std::vector<std::string> joint_names;
   std::vector<double> kP_vec, kP_nullspace_vec, pos_default_vec, pos_pos_x_vec,
       pos_pos_y_vec, pos_neg_x_vec, pos_neg_y_vec, pos_neg_z_vec;
   double gain_ratio;
+  bool bt_log;
   controller_nh.getParam("arm_id", arm_id);
   controller_nh.getParam("joint_names", joint_names);
   controller_nh.getParam("gain/P", kP_vec);
@@ -74,8 +74,9 @@ bool TuningImpedance::init(hardware_interface::RobotHW* robot_hw,
   // controller_nh.getParam("position_neg_x", pos_neg_x_vec);
   // controller_nh.getParam("position_neg_y", pos_neg_y_vec);
   // controller_nh.getParam("position_neg_z", pos_neg_z_vec);
-  controller_nh.getParam("bt_path", bt_path);
-  controller_nh.setParam("reset_height", reset_height_);
+  controller_nh.getParam("bt_path", bt_path_);
+  controller_nh.getParam("bt_log", bt_log);
+  controller_nh.getParam("reset_height", reset_height_);
 
   // default gain
   Vector6d kP = Vector6d::Map(kP_vec.data());
@@ -110,17 +111,15 @@ bool TuningImpedance::init(hardware_interface::RobotHW* robot_hw,
 
   auto* ft_sensor_interface =
       robot_hw->get<hardware_interface::ForceTorqueSensorInterface>();
-  if (ft_sensor_interface == nullptr)
-  {
-    ROS_INFO(
-        "Can't force torque interface, using robot internal sensing instead");
-  }
-  else
+  try
   {
     ft_sensor_handle_ =
         std::make_shared<hardware_interface::ForceTorqueSensorHandle>(
             ft_sensor_interface->getHandle(ft_sensor_name));
-    hasFtSensor = true;
+  }
+  catch (hardware_interface::HardwareInterfaceException& ex)
+  {
+    ROS_DEBUG_STREAM("error getting state handle: " << ex.what());
   }
 
   // initialize controller
@@ -155,26 +154,28 @@ bool TuningImpedance::init(hardware_interface::RobotHW* robot_hw,
                 std::placeholders::_1, std::placeholders::_2));
 
   // behavior tree
-  BehaviorTreeFactory factory;
   // register bt nodes
-  factory.registerNodeType<OneStepDelayNode>("OneStepDelay");
-  factory.registerSimpleCondition(
-      "SetRequest", std::bind(&TuningImpedance::btSetRequest, this));
-  factory.registerSimpleCondition(
+  factory_.registerNodeType<OneStepDelayNode>("OneStepDelay");
+  PortsList setreq_out_ports = {OutputPort<int>("is_status_change_out")};
+  factory_.registerSimpleCondition(
+      "SetRequest",
+      std::bind(&TuningImpedance::btSetRequest, this, std::placeholders::_1),
+      setreq_out_ports);
+  factory_.registerSimpleCondition(
       "IsMotionRunning", std::bind(&TuningImpedance::btIsMotionRunning, this));
   // move to pose
   PortsList mtp_input_ports = {
       InputPort<Vector3d>("target_pos"), InputPort<Quaterniond>("target_quat"),
       InputPort<double>("linear_speed"), InputPort<double>("rotation_speed"),
       InputPort<double>("max_time")};
-  factory.registerSimpleCondition(
+  factory_.registerSimpleCondition(
       "InitializeMoveToPose",
       std::bind(&TuningImpedance::btInitializeMoveToPose, this,
                 std::placeholders::_1),
       mtp_input_ports);
-  factory.registerSimpleCondition(
+  factory_.registerSimpleCondition(
       "StepMoveToPose", std::bind(&TuningImpedance::btStepMoveToPose, this));
-  factory.registerSimpleCondition(
+  factory_.registerSimpleCondition(
       "IsDoneMoveToPose",
       std::bind(&TuningImpedance::btIsDoneMoveToPose, this));
   // move to contact
@@ -182,30 +183,36 @@ bool TuningImpedance::init(hardware_interface::RobotHW* robot_hw,
       InputPort<Vector3d>("axis"), InputPort<std::string>("motion_type"),
       InputPort<double>("speed"), InputPort<double>("force_thresh"),
       InputPort<double>("max_time")};
-  factory.registerSimpleCondition(
+  factory_.registerSimpleCondition(
       "InitializeMoveToContact",
       std::bind(&TuningImpedance::btInitializeMoveToContact, this,
                 std::placeholders::_1),
       mtc_input_ports);
-  factory.registerSimpleCondition(
+  factory_.registerSimpleCondition(
       "StepMoveToContact",
       std::bind(&TuningImpedance::btStepMoveToContact, this));
-  factory.registerSimpleCondition(
+  factory_.registerSimpleCondition(
       "IsDoneMoveToContact",
       std::bind(&TuningImpedance::btIsDoneMoveToContact, this));
-  factory.registerSimpleCondition(
+  factory_.registerSimpleCondition(
       "NeedReset", std::bind(&TuningImpedance::btNeedReset, this));
-  factory.registerSimpleCondition(
+  factory_.registerSimpleCondition(
       "CheckTuneX", std::bind(&TuningImpedance::btCheckTuneX, this));
-  factory.registerSimpleCondition(
+  factory_.registerSimpleCondition(
       "CheckTuneY", std::bind(&TuningImpedance::btCheckTuneY, this));
-  factory.registerSimpleCondition(
+  factory_.registerSimpleCondition(
       "CheckTuneZ", std::bind(&TuningImpedance::btCheckTuneZ, this));
-  factory.registerSimpleCondition(
+  factory_.registerSimpleCondition(
       "CheckDefault", std::bind(&TuningImpedance::btCheckDefault, this));
+  PortsList checkreq_in_ports = {InputPort<int>("is_status_change_in")};
+  factory_.registerSimpleCondition(
+      "CheckRequestChange",
+      std::bind(&TuningImpedance::btCheckRequestChange, this,
+                std::placeholders::_1),
+      checkreq_in_ports);
 
-  bt_ = factory.createTreeFromFile(bt_path);
-
+  // if (bt_log)
+  //   logger_ = std::make_unique<StdCoutLogger>(bt_);
   return true;
 }
 
@@ -233,6 +240,7 @@ void TuningImpedance::starting(const ros::Time&)
   // intialize tau_cmd to 0
   tau_cmd_.setZero();
   step_length_ = 0.001;
+  bt_ = factory_.createTreeFromFile(bt_path_);
 }
 void TuningImpedance::update(const ros::Time&, const ros::Duration& period)
 {
@@ -313,8 +321,11 @@ void TuningImpedance::update(const ros::Time&, const ros::Duration& period)
   // update step length
   step_length_ = period.toSec();
   // update controller parameters
+  double time_now = ros::Time::now().toSec();
   bt_.tickRoot();
-
+  ROS_DEBUG_STREAM_THROTTLE(
+      1., "tick time " << ros::Time::now().toSec() - time_now);
+  ROS_DEBUG_STREAM_THROTTLE(1., "active request " << active_request_);
   // tau_cmd_.setZero();
   for (size_t i = 0; i < 7; i++)
   {
@@ -376,8 +387,16 @@ void TuningImpedance::tuningParamCallback(
 
 // void TuningImpedance::moveToContact() {}
 
-NodeStatus TuningImpedance::btSetRequest()
+NodeStatus TuningImpedance::btSetRequest(TreeNode& self)
 {
+  if (active_request_ != server_request_)
+  {
+    self.setOutput("is_status_change_out", 1);
+  }
+  else
+  {
+    self.setOutput("is_status_change_out", 0);
+  }
   active_request_ = server_request_;
   // ROS_DEBUG_STREAM("[BT] Set active request to " << active_request_);
   return NodeStatus::SUCCESS;
@@ -389,10 +408,13 @@ NodeStatus TuningImpedance::btIsMotionRunning()
   {
     // ROS_DEBUG_STREAM(
     //     "[BT] Check condition btIsMotionRunning: No motion running");
+    ROS_DEBUG_THROTTLE(1., "ismotionrunning false");
+
     return NodeStatus::FAILURE;
   }
   else
   {
+    ROS_DEBUG_THROTTLE(1., "ismotionrunning true");
     // ROS_DEBUG_STREAM(
     //     "[BT] Check condition btIsMotionRunning: A motion is running");
     return NodeStatus::SUCCESS;
@@ -497,6 +519,8 @@ NodeStatus TuningImpedance::btIsDoneMoveToContact()
 NodeStatus TuningImpedance::btNeedReset()
 {
   Vector3d eef_pos = controller_->getPositionFeedback();
+  ROS_DEBUG_STREAM_THROTTLE(0.5, "eef_pos " << eef_pos.transpose());
+  ROS_DEBUG_STREAM_THROTTLE(0.5, "reset_height " << reset_height_);
   if (eef_pos(2) < reset_height_)
   {
     ROS_DEBUG("[BT] btNeedReset: prepare to reset");
@@ -551,6 +575,23 @@ NodeStatus TuningImpedance::btCheckDefault()
   else
     return NodeStatus::FAILURE;
 }
+
+NodeStatus TuningImpedance::btCheckRequestChange(TreeNode& self)
+{
+  auto is_status_change = self.getInput<int>("is_status_change_in");
+  if (is_status_change.value() == 1)
+  {
+    // NOTE need to reset the whole tree in order to reset the Tune tree
+    // (SequenceStar)
+    bt_.haltTree();
+    return NodeStatus::SUCCESS;
+  }
+  else
+  {
+    return NodeStatus::FAILURE;
+  }
+}
+
 }  // namespace franka_cartesian_controller
 PLUGINLIB_EXPORT_CLASS(franka_cartesian_controller::TuningImpedance,
                        controller_interface::ControllerBase)

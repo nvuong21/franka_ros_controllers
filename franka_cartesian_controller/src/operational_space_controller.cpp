@@ -102,8 +102,8 @@ Vector7d OperationalSpaceController::forward(const Vector3d& pd,
     // update gain
     Kp_ = EMAFilter<Matrix6d>(Kp_, Kp_target_, alpha_);
     Kd_ = EMAFilter<Matrix6d>(Kd_, Kd_target_, alpha_);
-    ROS_DEBUG_STREAM_THROTTLE(1., "Kp" << std::endl << Kp_);
-    ROS_DEBUG_STREAM_THROTTLE(1., "Kd" << std::endl << Kd_);
+    // ROS_DEBUG_STREAM_THROTTLE(1., "Kp" << std::endl << Kp_);
+    // ROS_DEBUG_STREAM_THROTTLE(1., "Kd" << std::endl << Kd_);
 
     // update desired state
     desired_.position = pd;
@@ -282,6 +282,7 @@ void OperationalSpaceController::updateState()
   else
   {
     Vector6d fK = Vector6d::Map(robot_state.K_F_ext_hat_K.data());
+    // ROS_DEBUG_STREAM_THROTTLE(0.5, "fk " << fK.transpose());
     force = transformation::transformSpatial(fK, current_.quaternion);
   }
   current_.force = (1 - alpha_) * current_.force + alpha_ * force;

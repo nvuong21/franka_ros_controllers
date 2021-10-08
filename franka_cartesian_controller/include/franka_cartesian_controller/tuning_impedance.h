@@ -7,6 +7,7 @@
  */
 
 #pragma once
+#include <behaviortree_cpp_v3/loggers/bt_cout_logger.h>
 #include <controller_interface/multi_interface_controller.h>
 #include <dynamic_reconfigure/server.h>
 #include <franka_cartesian_controller/TuningImpedanceConfig.h>
@@ -81,10 +82,10 @@ class OneStepDelayNode : public DecoratorNode
 namespace franka_cartesian_controller
 {
 class TuningImpedance : public controller_interface::MultiInterfaceController<
-                             franka_hw::FrankaModelInterface,
-                             hardware_interface::EffortJointInterface,
-                             franka_hw::FrankaStateInterface,
-                             hardware_interface::ForceTorqueSensorInterface>
+                            franka_hw::FrankaModelInterface,
+                            hardware_interface::EffortJointInterface,
+                            franka_hw::FrankaStateInterface,
+                            hardware_interface::ForceTorqueSensorInterface>
 {
  public:
   // require for ROS
@@ -99,7 +100,7 @@ class TuningImpedance : public controller_interface::MultiInterfaceController<
   void moveToPreTunePosition();
   void moveToContact();
   // BehaviorTree nodes
-  NodeStatus btSetRequest();
+  NodeStatus btSetRequest(TreeNode& self);
   NodeStatus btIsMotionRunning();
   NodeStatus btInitializeMoveToPose(TreeNode& self);
   NodeStatus btIsDoneMoveToPose();
@@ -112,6 +113,7 @@ class TuningImpedance : public controller_interface::MultiInterfaceController<
   NodeStatus btCheckTuneY();
   NodeStatus btCheckTuneZ();
   NodeStatus btCheckDefault();
+  NodeStatus btCheckRequestChange(TreeNode& self);
 
   // joint handles to send command
   std::shared_ptr<franka_hw::FrankaStateHandle> state_handle_;
@@ -162,8 +164,11 @@ class TuningImpedance : public controller_interface::MultiInterfaceController<
   // bool initMotion_;
 
   // behavior tree
+  BehaviorTreeFactory factory_;
   Tree bt_;
+  std::string bt_path_;
   Vector7d tau_cmd_;
   double step_length_;  // incremental time
+  std::unique_ptr<StdCoutLogger> logger_;
 };
 }  // namespace franka_cartesian_controller
