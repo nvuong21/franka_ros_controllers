@@ -10,11 +10,13 @@ bool GainTuner::init(hardware_interface::RobotHW* robot_hw,
   std::vector<std::string> joint_names;
   std::vector<double> kP_vec, kP_nullspace_vec, posA, posB, quatA, quatB;
   double gain_ratio, publish_rate;
+  bool useDynamicReconfigure;
   controller_nh.getParam("arm_id", arm_id);
   controller_nh.getParam("joint_names", joint_names);
   controller_nh.getParam("gain/P", kP_vec);
   controller_nh.getParam("gain/ratio", gain_ratio);
   controller_nh.getParam("gain/P_nullspace", kP_nullspace_vec);
+  controller_nh.getParam("speed_factor", speed_factor_);
   controller_nh.getParam("motion", motion_type_);
   controller_nh.getParam("plane", motion_plane_);
   controller_nh.getParam("posA", posA);
@@ -23,6 +25,7 @@ bool GainTuner::init(hardware_interface::RobotHW* robot_hw,
   controller_nh.getParam("quatB", quatB);
   controller_nh.getParam("publish_rate", publish_rate);
   controller_nh.getParam("control_law", control_law);
+  controller_nh.getParam("use_dynamic_reconfigure", useDynamicReconfigure);
 
   ROS_DEBUG_STREAM("motion type " << motion_type_);
 
@@ -43,10 +46,22 @@ bool GainTuner::init(hardware_interface::RobotHW* robot_hw,
   {
     control_law_type = os_controller::ControlLawType::PD;
   }
-  else if (control_law == "force_decouple_pre_mul")
+  else if (control_law == "force_based")
   {
-    control_law_type =
-        os_controller::ControlLawType::FORCE_BASED_DECOUPLE_NULLSPACE_PRE_MUL_M;
+    control_law_type = os_controller::ControlLawType::FORCE_BASED;
+  }
+  else if (control_law == "force_based_decouple")
+  {
+    control_law_type = os_controller::ControlLawType::FORCE_BASED_DECOUPLE;
+  }
+  else if (control_law == "acceleration_based")
+  {
+    control_law_type = os_controller::ControlLawType::ACCELERATION_BASED;
+  }
+  else
+  {
+    ROS_DEBUG("Unrecognize control law, default to PD control");
+    control_law_type = os_controller::ControlLawType::PD;
   }
 
   // hardware handle
@@ -72,14 +87,17 @@ bool GainTuner::init(hardware_interface::RobotHW* robot_hw,
   controller_state_publisher_.init(controller_nh, "controller_state", 1);
   mp_status_publisher_.init(controller_nh, "mp_status", 1);
 
-  dynamic_reconfigure_node_ = ros::NodeHandle("dynamic_reconfigure_node");
-  dynamic_server_tuning_params_.reset(
-      new dynamic_reconfigure::Server<
-          franka_cartesian_controller::TuningGainConfig>(
-          dynamic_reconfigure_node_));
-  dynamic_server_tuning_params_->setCallback(
-      std::bind(&GainTuner::tuningParamCallback, this, std::placeholders::_1,
-                std::placeholders::_2));
+  if (useDynamicReconfigure)
+  {
+    dynamic_reconfigure_node_ = ros::NodeHandle("dynamic_reconfigure_node");
+    dynamic_server_tuning_params_.reset(
+        new dynamic_reconfigure::Server<
+            franka_cartesian_controller::TuningGainConfig>(
+            dynamic_reconfigure_node_));
+    dynamic_server_tuning_params_->setCallback(
+        std::bind(&GainTuner::tuningParamCallback, this, std::placeholders::_1,
+                  std::placeholders::_2));
+  }
 }
 
 void GainTuner::starting(const ros::Time&)
@@ -94,20 +112,21 @@ void GainTuner::starting(const ros::Time&)
     motion.setParam(eef_pos, eef_quat);
     // set reference
     quat_reference_ = eef_quat;
-    if (motion_plane_ == "xy")
-      pos_reference_ = eef_pos(2);
-    else if (motion_plane_ == "xz")
-      pos_reference_ = eef_pos(1);
-    else if (motion_plane_ == "yz")
-      pos_reference_ = eef_pos(0);
+    pos_reference_ = eef_pos;
+    // if (motion_plane_ == "xy")
+    //   pos_reference_ = eef_pos(2);
+    // else if (motion_plane_ == "xz")
+    //   pos_reference_ = eef_pos(1);
+    // else if (motion_plane_ == "yz")
+    //   pos_reference_ = eef_pos(0);
   }
   else if (motion_type_ == "linear")
   {
-    motion.setParam(posA_, quatA_, linear_speed_factor_, 5);
+    motion.setParam(posA_, quatA_, speed_factor_, 5);
     isWaypointA = false;
   }
   move_to_pose_motion_ = std::make_shared<motion_primitive::MoveToPose>(motion);
-  ROS_DEBUG_STREAM("move_to_pose done "<< move_to_pose_motion_->isDone());
+  ROS_DEBUG_STREAM("move_to_pose done " << move_to_pose_motion_->isDone());
   elapsed_time_ = 0;
   delay_steps_ = 1000;
 }
@@ -122,22 +141,23 @@ void GainTuner::update(const ros::Time& now, const ros::Duration& period)
   if (motion_type_ == "linear")
   {
     // check motion done
-    // if (move_to_pose_motion_->isDone())
-    // {
-    //   delay_steps_ -= 1;
-    //   if (delay_steps_ <= 0)
-    //   {
-    //     delay_steps_ = 1000;
-    //     toggleBool(isWaypointA);
-    //     motion_primitive::MoveToPose motion(controller_, server_kp_, server_dr_);
-    //     if (isWaypointA)
-    //       motion.setParam(posA_, quatA_, linear_speed_factor_, 5);
-    //     else
-    //       motion.setParam(posB_, quatB_, linear_speed_factor_, 5);
-    //     move_to_pose_motion_ =
-    //         std::make_shared<motion_primitive::MoveToPose>(motion);
-    //   }
-    // }
+    if (move_to_pose_motion_->isDone())
+    {
+      delay_steps_ -= 1;
+      if (delay_steps_ <= 0)
+      {
+        delay_steps_ = 1000;
+        toggleBool(isWaypointA);
+        motion_primitive::MoveToPose motion(controller_, server_kp_,
+                                            server_dr_);
+        if (isWaypointA)
+          motion.setParam(posA_, quatA_, speed_factor_, 5);
+        else
+          motion.setParam(posB_, quatB_, speed_factor_, 5);
+        move_to_pose_motion_ =
+            std::make_shared<motion_primitive::MoveToPose>(motion);
+      }
+    }
     tau_cmd = move_to_pose_motion_->step(period.toSec());
   }
   else if (motion_type_ == "sin")
@@ -148,30 +168,31 @@ void GainTuner::update(const ros::Time& now, const ros::Duration& period)
     double y = 0.5 * a * std::sin(4 * M_PI / T * elapsed_time_);
     double vx = a * 2 * M_PI / T * std::cos(2 * M_PI / T * elapsed_time_);
     double vy = a * 2 * M_PI / T * std::cos(4 * M_PI / T * elapsed_time_);
-    Vector3d pd;
+    Vector3d delta_pd, pd;
     Vector6d vd;
     vd.setZero();
     if (motion_plane_ == "xy")
     {
-      pd << x, y, pos_reference_;
+      delta_pd << x, y, 0;
       vd.head(2) << vx, vy;
     }
     else if (motion_plane_ == "xz")
     {
-      pd << x, pos_reference_, y;
+      delta_pd << x, 0, y;
       vd(0) = vx;
       vd(2) = vy;
     }
     else if (motion_plane_ == "yz")
     {
-      pd << pos_reference_, x, y;
+      delta_pd << 0, x, y;
       vd(1) = vx;
       vd(2) = vy;
     }
+    pd << pos_reference_ + delta_pd;
     controller_->updateState();
     tau_cmd = controller_->forward(pd, quat_reference_, vd);
   }
-  
+
   for (size_t i = 0; i < 7; i++)
   {
     joint_handles_[i].setCommand(tau_cmd(i));

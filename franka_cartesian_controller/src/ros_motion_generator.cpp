@@ -56,6 +56,33 @@ bool MotionGenerator::init(hardware_interface::RobotHW* robot_hw,
   }
   publish_rate_ = franka_hw::TriggerRate(rate);
 
+  // control law
+  std::string control_law;
+  controller_nh.getParam("control_law", control_law);
+  // control law
+  os_controller::ControlLawType control_law_type;
+  if (control_law == "pd")
+  {
+    control_law_type = os_controller::ControlLawType::PD;
+  }
+  else if (control_law == "force_based")
+  {
+    control_law_type = os_controller::ControlLawType::FORCE_BASED;
+  }
+  else if (control_law == "force_based_decouple")
+  {
+    control_law_type = os_controller::ControlLawType::FORCE_BASED_DECOUPLE;
+  }
+  else if (control_law == "acceleration_based")
+  {
+    control_law_type = os_controller::ControlLawType::ACCELERATION_BASED;
+  }
+  else
+  {
+    ROS_DEBUG("Unrecognize control law, default to PD control");
+    control_law_type = os_controller::ControlLawType::PD;
+  }
+
   // joint handles
   auto* effort_joint_interface =
       robot_hw->get<hardware_interface::EffortJointInterface>();
@@ -149,12 +176,12 @@ bool MotionGenerator::init(hardware_interface::RobotHW* robot_hw,
   {
     controller_ = std::make_shared<os_controller::OperationalSpaceController>(
         state_handle_, model_handle_, ft_sensor_handle_, kp, damping_ratio,
-        kp_nullspace);
+        kp_nullspace, control_law_type);
   }
   else
   {
     controller_ = std::make_shared<os_controller::OperationalSpaceController>(
-        state_handle_, model_handle_, kp, damping_ratio, kp_nullspace);
+        state_handle_, model_handle_, kp, damping_ratio, kp_nullspace, control_law_type);
   }
 
   hold_motion_ptr_ =

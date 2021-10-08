@@ -41,6 +41,33 @@ inline void toggleBool(bool& input)
     input = true;
 }
 
+inline Eigen::MatrixXd pseudoInverse(const Eigen::MatrixXd& M,
+                                     double damped = 0.0, double rcond = 1e-10)
+{
+  Eigen::JacobiSVD<Eigen::MatrixXd> svd(
+      M, Eigen::ComputeFullU | Eigen::ComputeFullV);
+  Eigen::JacobiSVD<Eigen::MatrixXd>::SingularValuesType sing_vals_ =
+      svd.singularValues();
+  Eigen::MatrixXd S_ =
+      M;  // copying the dimensions of M_, its content is not needed.
+  S_.setZero();
+  double max_sing = sing_vals_.maxCoeff();
+  double cutoff = rcond * max_sing;
+
+  for (int i = 0; i < sing_vals_.size(); i++)
+  {
+    if (sing_vals_(i) > cutoff)
+      S_(i, i) =
+          (sing_vals_(i)) / (sing_vals_(i) * sing_vals_(i) + damped * damped);
+    else
+      S_(i, i) = 0;
+  }
+  Eigen::MatrixXd M_pinv;
+  M_pinv = Eigen::MatrixXd(svd.matrixV() * S_.transpose() *
+                           svd.matrixU().transpose());
+  return M_pinv;
+}
+
 // simple exponential moving average filter
 template <class T>
 inline T EMAFilter(const T& signal, const T& target, const double& alpha)

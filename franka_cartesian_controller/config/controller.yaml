@@ -26,13 +26,29 @@ motion_generator:
     - panda_joint6
     - panda_joint7
   publish_rate: 500
+
+  # control law, can be [pd, force_based, force_based_decouple, acceleration_based]
+  control_law: pd
+
   gain:
+    # old force_based_decouple
     # stiffness: [400.0, 400.0, 200.0, 250.0, 250., 1500.]
-    stiffness: [200.0, 200.0, 200.0, 100.0, 100., 100.]
-    # stiffness: [300.0, 300.0, 600.0, 600.0, 300., 500.]
-    # stiffness: [100.0, 100.0, 100.0, 200.0, 100., 5000.]
-    damping_ratio: 0.5
-    nullspace_stiffness: [20.0, 20.0, 20.0, 20.0, 20.0, 20.0, 20.0]   # with M pre multiplication
+    # force_based_decouple - stiff profile
+    # stiffness: [300.0, 600.0, 700.0, 150.0, 100., 700.]
+    # force_based_decouple - soft profile
+    # stiffness: [200.0, 300.0, 400.0, 100.0, 75., 500.]
+  
+    # force-based - soft profile
+    # stiffness: [300.0, 300.0, 300.0, 300.0, 300., 300.]
+  
+    # acceleartion-based - soft profile
+    # stiffness: [300.0, 700.0, 300.0, 300.0, 300., 300.]
+
+    # pd - normal profile
+    stiffness: [1000.0, 1000.0, 1000.0, 40.0, 40., 40.]
+
+    damping_ratio: 1
+    nullspace_stiffness: [10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0]   # with M pre multiplication
     # nullspace_stiffness: [25.0, 25.0, 25.0, 25.0, 25.0, 25.0, 25.0]   # with M pre multiplication
     # nullspace_stiffness: [10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0]   # without M pre multiplication
 

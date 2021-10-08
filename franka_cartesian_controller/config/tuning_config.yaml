@@ -11,7 +11,7 @@ tuning_impedance:
     - panda_joint7
   # publish_rate: 500
 
-  # control law, can be [pd, force_decouple_pre_mul]
+  # control law, can be [pd, force_based, force_based_decouple, acceleration_based]
   control_law: pd
 
   # default gain
@@ -52,27 +52,43 @@ gain_tuner:
     - panda_joint6
     - panda_joint7
   publish_rate: 500
-  # control_law: force_decouple_pre_mul # pd, force_decouple_pre_mul
-  control_law: pd # pd, force_decouple_pre_mul
+  # control_law: force_based_decouple # [pd, force_based, force_based_decouple, acceleration_based]
+  control_law: pd # [pd, force_based, force_based_decouple, acceleration_based]
+  use_dynamic_reconfigure: false
 
   gain:
-    P: [200.0, 200.0, 200.0, 10.0, 10., 10.]
+    # P: [100.0, 100.0, 100.0, 10.0, 10., 10.]
+
+    # force_based_decouple - stiff profile
+    # P: [300.0, 600.0, 700.0, 150.0, 100., 700.]
+    # force_based_decouple - soft profile
+    # P: [200.0, 300.0, 400.0, 100.0, 75., 500.]
+  
+    # force-based - soft profile
+    # P: [300.0, 300.0, 300.0, 300.0, 300., 300.]
+  
+    # acceleartion-based - soft profile
+    # P: [300.0, 700.0, 300.0, 300.0, 300., 300.]
+
+    # pd - normal profile
+    P: [1000.0, 1000.0, 1000.0, 40.0, 40., 40.]
+
     ratio: 1 # D/(2*sqrt(P))
-    P_nullspace: [10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0] # with M pre multiplication
-    # P_nullspace: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0] # with M pre multiplication
+    P_nullspace: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0] # with M pre multiplication
 
   # motion type
   # - "linear": moving back and forth between 2 points
   # - "sin": tracking a sine trajectory
-  motion: "linear"
+  motion: "sin"
   # for "sin" motion
-  plane: "xz"
+  plane: "yz"
   # for "linear" motion
-  # posA: [0.256591, -0.050432245, 0.436575]
-  posA: [0.306591, -0.000432245, 0.486575]
+  posA: [0.256591, -0.050432245, 0.336575]
+  # posA: [0.306591, -0.000432245, 0.386575]
   # quatA: [-0.08693456, 0.98859858, -0.08693456, 0.08693456] # +10 deg
   quatA: [0, 1.0, 0, 0] # +10 deg
-  # posB: [0.356591, 0.050432245, 0.536575]
-  posB: [0.306591, -0.000432245, 0.486575]
+  posB: [0.356591, 0.050432245, 0.436575]
+  # posB: [0.306591, -0.000432245, 0.386575]
   # quatB: [0.08693456, 0.98859858, 0.08693456, -0.08693456] # -10 deg
   quatB: [0, 1.0, 0, 0] # +10 deg
+  speed_factor: 0.05

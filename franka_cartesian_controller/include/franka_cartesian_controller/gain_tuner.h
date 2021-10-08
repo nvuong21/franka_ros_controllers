@@ -56,10 +56,10 @@ class GainTuner : public controller_interface::MultiInterfaceController<
   std::string motion_type_, motion_plane_;
   Vector3d posA_, posB_;
   Quaterniond quatA_, quatB_;
-  const double linear_speed_factor_ = 0.05;
+  double speed_factor_;
   int delay_steps_;
   // sin
-  double pos_reference_;
+  Vector3d pos_reference_;
   Quaterniond quat_reference_;
   bool isWaypointA;
 };

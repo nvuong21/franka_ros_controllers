@@ -102,8 +102,8 @@ Vector7d OperationalSpaceController::forward(const Vector3d& pd,
     // update gain
     Kp_ = EMAFilter<Matrix6d>(Kp_, Kp_target_, alpha_);
     Kd_ = EMAFilter<Matrix6d>(Kd_, Kd_target_, alpha_);
-    // ROS_DEBUG_STREAM_THROTTLE(1., "Kp" << std::endl << Kp_);
-    // ROS_DEBUG_STREAM_THROTTLE(1., "Kd" << std::endl << Kd_);
+    ROS_DEBUG_STREAM_THROTTLE(1., "Kp" << std::endl << Kp_);
+    ROS_DEBUG_STREAM_THROTTLE(1., "Kd" << std::endl << Kd_);
 
     // update desired state
     desired_.position = pd;
@@ -155,14 +155,23 @@ Vector7d OperationalSpaceController::forward(const Vector3d& pd,
     {
       tau_cmd = pdControl();
     }
-    else if (control_law_type_ ==
-             ControlLawType::FORCE_BASED_DECOUPLE_NULLSPACE_PRE_MUL_M)
+    else if (control_law_type_ == ControlLawType::FORCE_BASED)
     {
-      tau_cmd = forceBasedDecoupleNullspacePreMulM();
+      tau_cmd = forceBased();
+    }
+    else if (control_law_type_ == ControlLawType::FORCE_BASED_DECOUPLE)
+    {
+      tau_cmd = forceBasedDecouple();
+    }
+    else if (control_law_type_ == ControlLawType::ACCELERATION_BASED)
+    {
+      tau_cmd = accelerationBased();
     }
     // force control
     tau_cmd << tau_cmd +
-                   jacobian_.transpose() * (IDENTITY_6X6 - S_) * desired_.force;
+                   jacobian_.transpose() * (IDENTITY_6X6 - S_) *
+                       desired_.force +
+                   coriolis_;
 
     // saturate torque
     saturateTorqueRate(tau_cmd, prev_tau_cmd_, dtau_max_);
@@ -300,7 +309,15 @@ void OperationalSpaceController::updateState()
   inertia_ee_pos_ = inertia_ee_pos_inverse.inverse();
   inertia_ee_rot_ = inertia_ee_rot_inverse.inverse();
   prev_tau_cmd_ = Vector7d::Map(robot_state.tau_J_d.data());
-  jacobian_pinv_ = Minv * jacobian_.transpose() * inertia_ee_;
+  if (control_law_type_ == ControlLawType::ACCELERATION_BASED)
+  {
+    jacobian_pinv_ = pseudoInverse(jacobian_);
+  }
+  else if (control_law_type_ == ControlLawType::FORCE_BASED or
+           control_law_type_ == ControlLawType::FORCE_BASED_DECOUPLE)
+  {
+    jacobian_pinv_ = Minv * jacobian_.transpose() * inertia_ee_;
+  }
 }
 
 Vector7d OperationalSpaceController::updateAndForward(const Vector3d& pd,
@@ -371,7 +388,7 @@ void OperationalSpaceController::setReferenceJointNullspace()
   theta_reference_ = Vector7d::Map(state.q.data());
 }
 
-Vector7d OperationalSpaceController::forceBasedDecoupleNullspacePreMulM()
+Vector7d OperationalSpaceController::forceBasedDecouple()
 {
   // position control
   // Vector6d u_position = inertia_ee_ * S_ * (Kp_ * error_ + Kd_ *
@@ -426,7 +443,7 @@ Vector7d OperationalSpaceController::forceBasedDecoupleNullspacePreMulM()
   //           nullspace_matrix * tau_null;
   Vector7d tau_cmd;
   tau_cmd = jacobian_.topRows(3).transpose() * u_pos +
-            jacobian_.bottomRows(3).transpose() * u_rot + coriolis_ +
+            jacobian_.bottomRows(3).transpose() * u_rot +
             nullspace_matrix * tau_null;
   return tau_cmd;
 }
@@ -434,9 +451,36 @@ Vector7d OperationalSpaceController::forceBasedDecoupleNullspacePreMulM()
 Vector7d OperationalSpaceController::pdControl()
 {
   Vector7d tau_cmd =
-      jacobian_.transpose() * S_ * (Kp_ * error_ + Kd_ * error_dot_) +
-      coriolis_;
+      jacobian_.transpose() * S_ * (Kp_ * error_ + Kd_ * error_dot_);
   return tau_cmd;
 }
 
+Vector7d OperationalSpaceController::forceBased()
+{
+  // position control
+  Vector6d u = inertia_ee_ * S_ * (Kp_ * error_ + Kd_ * error_dot_);
+  Vector7d tau_cmd;
+  tau_cmd = jacobian_.transpose() * u;
+
+  // nullspace torque
+  Matrix7d nullspace_matrix =
+      mass_matrix_ * (IDENTITY_7X7 - jacobian_pinv_ * jacobian_);
+  // Matrix7d nullspace_matrix = IDENTITY_7X7 - jacobian_pinv_ * jacobian_;
+  Vector7d tau_null =
+      Kp_nullspace_ * (theta_reference_ - theta_) - Kd_nullspace_ * dq_filter_;
+
+  return tau_cmd + nullspace_matrix * tau_null;
+}
+
+Vector7d OperationalSpaceController::accelerationBased()
+{
+  Vector7d tau_cmd, tau_nullspace;
+  tau_cmd =
+      mass_matrix_ * jacobian_pinv_ * S_ * (Kp_ * error_ + Kd_ * error_dot_);
+  Matrix7d nullspace_matrix =
+      mass_matrix_ * (IDENTITY_7X7 - jacobian_pinv_ * jacobian_);
+  tau_nullspace =
+      Kp_nullspace_ * (theta_reference_ - theta_) - Kd_nullspace_ * dq_filter_;
+  return tau_cmd + nullspace_matrix * tau_nullspace;
+}
 }  // namespace os_controller

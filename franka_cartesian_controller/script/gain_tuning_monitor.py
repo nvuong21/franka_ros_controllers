@@ -1,11 +1,14 @@
 #!/usr/bin/env python
 import rospy
 import numpy as np
+from rich import print
 from franka_cartesian_controller.msg import (
     OSCControllerState,
     EndEffectorState,
     MotionPrimitiveInfo,
 )
+from collections import deque
+from threading import Lock
 
 
 class GainTuningMonitor:
@@ -42,9 +45,11 @@ class GainTuningMonitor:
         )
 
         # average and variance of error
-        self._pos_error = []
-        self._ori_error = []
+        self._tracking_pos_error = deque([], maxlen=2500)  # 5s
+        self._pos_error = deque([], maxlen=5)
+        self._ori_error = deque([], maxlen=5)
         self._get_error = 5
+        self._lock = Lock()
 
     def _controller_state_callback(self, msg):
         self._controller_state["t"] = msg.header.stamp.to_sec()
@@ -57,6 +62,10 @@ class GainTuningMonitor:
         self._controller_state["desired"].velocity = msg.desired.velocity
         self._controller_state["desired"].force = msg.desired.force
         self._controller_state["error"] = msg.position_control_error
+        with self._lock:
+            self._tracking_pos_error.append(
+                np.array(msg.position_control_error)
+            )
 
     def _mp_info_callback(self, msg):
         self._motion_status = msg.status
@@ -65,7 +74,9 @@ class GainTuningMonitor:
         if self._controller_state["error"] is not None:
             error = np.zeros(6)
             error[:3] = np.array(self._controller_state["error"])[:3] * 1000
-            error[3:] = np.array(self._controller_state["error"])[3:] * 180 / np.pi
+            error[3:] = (
+                np.array(self._controller_state["error"])[3:] * 180 / np.pi
+            )
 
             if self.motion_type == "linear":
                 if self._motion_status == MotionPrimitiveInfo.STATUS_EXECUTING:
@@ -82,17 +93,32 @@ class GainTuningMonitor:
     def start_loop(self):
         i = 0
         while True:
-            self.calc_error()
-            if len(self._pos_error) > 1 and i % 500 == 0:
+            if self.motion_type == "linear":
+                self.calc_error()
+                if len(self._pos_error) > 1 and i % 500 == 0:
+                    print(
+                        f"Average position error {np.average(self._pos_error,axis=0)}"
+                    )
+                    print(
+                        f"Position error variance {np.var(self._pos_error, axis=0)}"
+                    )
+                    print(f"Current position error {self._pos_error[-1]}\n")
+                i += 1
+                rospy.sleep(1e-3)
+            else:
+                tracking_pos_error = np.array(self._tracking_pos_error)
+                pos_error = [np.abs(i[:3]) * 1000 for i in tracking_pos_error]
+                ori_error = [
+                    np.abs(i[3:]) * 180 / np.pi for i in tracking_pos_error
+                ]
+                print(f"average position error (mm) {np.average(pos_error, 0)}")
+                print(f"variance of position error {np.std(pos_error, 0)}")
                 print(
-                    f"Average position error {np.average(self._pos_error,axis=0)}"
+                    f"average orientation error (deg) {np.average(ori_error, 0)}"
                 )
-                print(
-                    f"Position error variance {np.var(self._pos_error, axis=0)}"
-                )
-                print(f"Current position error {self._pos_error[-1]}")
-            i += 1
-            rospy.sleep(1e-3)
+                print(f"variance of orientation error {np.std(ori_error, 0)}\n")
+                rospy.sleep(5)
+
             if rospy.is_shutdown():
                 break
 
