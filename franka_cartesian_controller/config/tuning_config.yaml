@@ -12,13 +12,25 @@ tuning_impedance:
   # publish_rate: 500
 
   # control law, can be [pd, force_based, force_based_decouple, acceleration_based]
-  control_law: pd
+  control_law: acceleration_based
 
   # default gain
   gain:
+    # force_based_decouple
     P: [300.0, 300.0, 150.0, 200.0, 200., 1000.]
+
+    # pd
+    # P: [1000.0, 1000.0, 1000.0, 40.0, 40., 40.]
+
+    # acceleartion-based - soft profile
+    # P: [300.0, 300.0, 300.0, 300.0, 300., 300.]
+
+    # force-based - soft profile
+    # P: [300.0, 300.0, 300.0, 300.0, 300., 300.]  
+    
+    
     ratio: 1 # D/(2*sqrt(P))
-    P_nullspace: [10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0] # with M pre multiplication
+    P_nullspace: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0] # with M pre multiplication
 
   bt_path: /home/nghia/franka_devel_ws/src/franka_controllers/franka_cartesian_controller/config/tuning_impedance_tree.xml
   bt_log: false
@@ -33,13 +45,14 @@ tuning_impedance:
   # position_x: [0.488122, -0.00772985, 0.134088]
   # position_y: [0.530018, -0.117559, 0.132694]
   # position_z: [0.512579, 0.00563153, 0.155188]
-  reset_height: 0.15
+  reset_height: 0.186
 
   # maximum force
   max_force: 10 #N
 
   # stiffness, damping estimation
   lower_force_threshold: 2
+
 
 gain_tuner:
   type: franka_cartesian_controller/GainTuner
@@ -54,7 +67,7 @@ gain_tuner:
     - panda_joint7
   publish_rate: 500
   # control_law: force_based_decouple # [pd, force_based, force_based_decouple, acceleration_based]
-  control_law: pd # [pd, force_based, force_based_decouple, acceleration_based]
+  control_law: force_based_decouple # [pd, force_based, force_based_decouple, acceleration_based]
   use_dynamic_reconfigure: false
 
   gain:
@@ -64,7 +77,9 @@ gain_tuner:
     # P: [300.0, 600.0, 700.0, 150.0, 100., 700.]
     # force_based_decouple - soft profile
     # P: [200.0, 300.0, 400.0, 100.0, 75., 500.]
-  
+    # tuned impedance
+    P: [60.0, 90.0, 50.0, 200.0, 200., 1000.]
+
     # force-based - soft profile
     # P: [300.0, 300.0, 300.0, 300.0, 300., 300.]
   
@@ -72,7 +87,7 @@ gain_tuner:
     # P: [300.0, 700.0, 300.0, 300.0, 300., 300.]
 
     # pd - normal profile
-    P: [1000.0, 1000.0, 1000.0, 40.0, 40., 40.]
+    # P: [1000.0, 1000.0, 1000.0, 40.0, 40., 40.]
 
     ratio: 1 # D/(2*sqrt(P))
     P_nullspace: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0] # with M pre multiplication

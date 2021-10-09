@@ -61,6 +61,8 @@ class GainTuner : public controller_interface::MultiInterfaceController<
   // sin
   Vector3d pos_reference_;
   Quaterniond quat_reference_;
+  const double T_ = 5;
   bool isWaypointA;
+  FixedSizeContainer<Vector3d> pos_error_buffer_;
 };
 }  // namespace franka_cartesian_controller

@@ -4,6 +4,8 @@
   <arg name="robot_ip" default="192.168.1.2" />
   <arg name="load_gripper" default="true" />
   <arg name="debug" default="true" />
+  <arg name="node_start_delay"
+    default="5.0" />
 
   <!-- use modified franka_control.launch -->
   <include file="$(find franka_cartesian_controller)/launch/franka_control.launch">
@@ -20,8 +22,12 @@
   <rosparam command="load" file="$(find franka_cartesian_controller)/config/tuning_config.yaml" />
   <node name="controller_spawner" pkg="controller_manager" type="spawner" respawn="false" output="screen" args="gain_tuner" />
 
-  <!-- monitor node -->
-  <!-- <node name="controller_state_monitor" pkg="franka_cartesian_controller" type="controller_state_monitor.py" respawn="false" output="screen"/> -->
+  <!-- wait for controller to start monitor node -->
+  <param name="controller_name" value="gain_tuner"/>
+  <node name="controller_state_monitor"
+    pkg="franka_cartesian_controller"
+    type="controller_state_monitor.py"
+    launch-prefix="bash -c 'sleep $(arg node_start_delay); $0 $@' " />
 
   <!-- change verbosity level -->
   <node pkg="rosservice" type="rosservice" name="set_log_level" args="call --wait /franka_control/set_logger_level 'ros.franka_cartesian_controller' 'debug'" if="$(arg debug)" />

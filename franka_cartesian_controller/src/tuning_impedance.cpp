@@ -57,7 +57,7 @@ bool TuningImpedance::init(hardware_interface::RobotHW* robot_hw,
                            ros::NodeHandle& controller_nh)
 {
   // read yaml
-  std::string arm_id;
+  std::string arm_id, control_law;
   std::vector<std::string> joint_names;
   std::vector<double> kP_vec, kP_nullspace_vec, pos_default_vec, pos_pos_x_vec,
       pos_pos_y_vec, pos_neg_x_vec, pos_neg_y_vec, pos_neg_z_vec;
@@ -77,6 +77,35 @@ bool TuningImpedance::init(hardware_interface::RobotHW* robot_hw,
   controller_nh.getParam("bt_path", bt_path_);
   controller_nh.getParam("bt_log", bt_log);
   controller_nh.getParam("reset_height", reset_height_);
+  controller_nh.getParam("control_law", control_law);
+  // set default dynamics reconfigure
+  // https://answers.ros.org/question/28327/dynamic-reconfigure-default-parameters/
+  root_nh.setParam("/dynamic_reconfigure_node/px", kP_vec[0]);
+  root_nh.setParam("/dynamic_reconfigure_node/py", kP_vec[1]);
+  root_nh.setParam("/dynamic_reconfigure_node/pz", kP_vec[2]);
+  // control law
+  os_controller::ControlLawType control_law_type;
+  if (control_law == "pd")
+  {
+    control_law_type = os_controller::ControlLawType::PD;
+  }
+  else if (control_law == "force_based")
+  {
+    control_law_type = os_controller::ControlLawType::FORCE_BASED;
+  }
+  else if (control_law == "force_based_decouple")
+  {
+    control_law_type = os_controller::ControlLawType::FORCE_BASED_DECOUPLE;
+  }
+  else if (control_law == "acceleration_based")
+  {
+    control_law_type = os_controller::ControlLawType::ACCELERATION_BASED;
+  }
+  else
+  {
+    ROS_DEBUG("Unrecognize control law, default to PD control");
+    control_law_type = os_controller::ControlLawType::PD;
+  }
 
   // default gain
   Vector6d kP = Vector6d::Map(kP_vec.data());
@@ -130,18 +159,23 @@ bool TuningImpedance::init(hardware_interface::RobotHW* robot_hw,
   {
     controller_ = std::make_shared<os_controller::OperationalSpaceController>(
         state_handle_, model_handle_, ft_sensor_handle_, kP, gain_ratio,
-        kP_nullspace);
+        kP_nullspace, control_law_type);
   }
   else
   {
     controller_ = std::make_shared<os_controller::OperationalSpaceController>(
-        state_handle_, model_handle_, kP, gain_ratio, kP_nullspace);
+        state_handle_, model_handle_, kP, gain_ratio, kP_nullspace,
+        control_law_type);
   }
   // motion primitive
   move_to_pose_motion_ =
       std::make_shared<motion_primitive::MoveToPose>(controller_);
   move_to_contact_motion_ =
       std::make_shared<motion_primitive::MoveToContact>(controller_);
+
+  // publisher
+  controller_state_publisher_.init(controller_nh, "controller_state", 1);
+  pub_rate_ = franka_hw::TriggerRate(500.);
 
   // dynamic reconfigure
   dynamic_reconfigure_node_ = ros::NodeHandle("dynamic_reconfigure_node");
@@ -210,6 +244,12 @@ bool TuningImpedance::init(hardware_interface::RobotHW* robot_hw,
       std::bind(&TuningImpedance::btCheckRequestChange, this,
                 std::placeholders::_1),
       checkreq_in_ports);
+  factory_.registerSimpleCondition(
+      "ResetOffsetForce",
+      std::bind(&TuningImpedance::btResetOffsetForce, this));
+  factory_.registerSimpleCondition(
+      "StartErrorLogging",
+      std::bind(&TuningImpedance::btStartErrorLogging, this));
 
   // if (bt_log)
   //   logger_ = std::make_unique<StdCoutLogger>(bt_);
@@ -227,8 +267,8 @@ void TuningImpedance::starting(const ros::Time&)
   // std::make_shared<motion_primitive::MoveToPose>(motion);
 
   // set default server params
-  Vector6d controller_gain = controller_->getStiffnessVector();
-  server_kP_linear_ = controller_gain.head(3);
+  // Vector6d controller_gain = controller_->getStiffnessVector();
+  // server_kP_linear_ = controller_gain.head(3);
   server_request_ = 0;
   active_request_ = 0;
 
@@ -238,9 +278,17 @@ void TuningImpedance::starting(const ros::Time&)
   // isReset_ = true;
   // initMotion_ = false;
   // intialize tau_cmd to 0
+  elapsed_time_=0;
   tau_cmd_.setZero();
   step_length_ = 0.001;
   bt_ = factory_.createTreeFromFile(bt_path_);
+  errorLogging_ = false;
+  // initialize error buffer
+  pos_error_buffer_ =
+      FixedSizeContainer<Vector3d>(buffer_size_, Vector3d::Constant(1e6));
+  force_buffer_ =
+      FixedSizeContainer<Vector3d>(buffer_size_, Vector3d::Constant(0.));
+  ROS_DEBUG_STREAM("Buffer size " << buffer_size_);
 }
 void TuningImpedance::update(const ros::Time&, const ros::Duration& period)
 {
@@ -320,19 +368,79 @@ void TuningImpedance::update(const ros::Time&, const ros::Duration& period)
 
   // update step length
   step_length_ = period.toSec();
+  elapsed_time_+=period.toSec();
+  // update controller gain
+  Vector6d kp_old = controller_->getStiffnessVector();
+  Vector6d kp_new;
+  kp_new.head(3) << server_kP_linear_;
+  kp_new.tail(3) << kp_old.tail(3);
+  // ROS_DEBUG_STREAM_THROTTLE(1., "server_Kp" << std::endl
+  //                                           << server_kP_linear_.transpose());
+  controller_->setGain(kp_new);
+
   // update controller parameters
   double time_now = ros::Time::now().toSec();
   bt_.tickRoot();
-  ROS_DEBUG_STREAM_THROTTLE(
-      1., "tick time " << ros::Time::now().toSec() - time_now);
-  ROS_DEBUG_STREAM_THROTTLE(1., "active request " << active_request_);
+  // ROS_DEBUG_STREAM_THROTTLE(
+  //     1., "tick time " << ros::Time::now().toSec() - time_now);
+  // ROS_DEBUG_STREAM_THROTTLE(1., "active request " << active_request_);
   // tau_cmd_.setZero();
   for (size_t i = 0; i < 7; i++)
   {
     joint_handles_[i].setCommand(tau_cmd_(i));
   }
-}
 
+  // logging errors
+  if (errorLogging_)
+  {
+    // get controller error
+    Vector6d pos_error = controller_->getPositionControlError();
+    pos_error_buffer_.push_back(pos_error.head(3).cwiseAbs());
+    Vector6d force = controller_->getForceFeedback();
+    force_buffer_.push_back(force.head(3).cwiseAbs());
+    // average impedance
+    Vector3d avr_pos, avr_force;
+    avr_pos.setZero();
+    avr_force.setZero();
+    for (Vector3d v : pos_error_buffer_.data())
+    {
+      avr_pos += v;
+    }
+    avr_pos = avr_pos / buffer_size_;
+    for (Vector3d v : force_buffer_.data())
+    {
+      avr_force += v;
+    }
+    avr_force = avr_force / buffer_size_;
+    ROS_DEBUG_STREAM_THROTTLE(0.5, "Current stiffness estimation (N/m) [Kx, Ky, Kz] = "
+                                       << (avr_force.cwiseQuotient(avr_pos)).transpose());
+  }
+
+  // publish
+  if (pub_rate_())
+  {
+    if (controller_state_publisher_.trylock())
+    {
+      auto& msg = controller_state_publisher_.msg_;
+      msg.header.stamp = ros::Time::now();
+      msg.uptime = elapsed_time_;
+      controller_->getPositionFeedback(msg.current.position);
+      controller_->getOrientationFeedback(msg.current.quaternion);
+      controller_->getEulerAnglesFeedback(msg.current.euler_angles);
+      controller_->getVelocityFeedback(msg.current.velocity);
+      controller_->getForceFeedback(msg.current.force);
+      controller_->getPositionCommand(msg.desired.position);
+      controller_->getOrientationCommand(msg.desired.quaternion);
+      controller_->getEulerAnglesCommand(msg.desired.euler_angles);
+      controller_->getVelocityCommand(msg.desired.velocity);
+      // controller_->getForceCommand(msg.desired.force);
+      controller_->getPositionControlError(msg.position_control_error);
+      // controller_->getInternalForceMeasure(msg.internal_force_data);
+      controller_->getJointPosition(msg.joint_position);
+      controller_state_publisher_.unlockAndPublish();
+    }
+  }
+}
 void TuningImpedance::tuningParamCallback(
     franka_cartesian_controller::TuningImpedanceConfig& config, uint32_t level)
 {
@@ -391,6 +499,8 @@ NodeStatus TuningImpedance::btSetRequest(TreeNode& self)
 {
   if (active_request_ != server_request_)
   {
+    // stop logging error
+    errorLogging_ = false;
     self.setOutput("is_status_change_out", 1);
   }
   else
@@ -408,13 +518,13 @@ NodeStatus TuningImpedance::btIsMotionRunning()
   {
     // ROS_DEBUG_STREAM(
     //     "[BT] Check condition btIsMotionRunning: No motion running");
-    ROS_DEBUG_THROTTLE(1., "ismotionrunning false");
+    // ROS_DEBUG_THROTTLE(1., "ismotionrunning false");
 
     return NodeStatus::FAILURE;
   }
   else
   {
-    ROS_DEBUG_THROTTLE(1., "ismotionrunning true");
+    // ROS_DEBUG_THROTTLE(1., "ismotionrunning true");
     // ROS_DEBUG_STREAM(
     //     "[BT] Check condition btIsMotionRunning: A motion is running");
     return NodeStatus::SUCCESS;
@@ -434,7 +544,8 @@ NodeStatus TuningImpedance::btInitializeMoveToPose(TreeNode& self)
                   rotation_speed.value(), max_time.value());
   move_to_pose_motion_ = std::make_shared<motion_primitive::MoveToPose>(motion);
   ROS_DEBUG_STREAM(
-      "[BT] btInitializeMoveToPose: initialize moveToPose MP with target pos "
+      "[BT] btInitializeMoveToPose: initialize moveToPose MP with target "
+      "pos "
       << target_pos.value().transpose() << ", target quat "
       << target_quat.value().coeffs() << ", linear speed "
       << linear_speed.value() << ", rotation speed " << rotation_speed.value()
@@ -458,7 +569,8 @@ NodeStatus TuningImpedance::btIsDoneMoveToPose()
   }
   else
   {
-    // ROS_DEBUG_STREAM("[BT] btIsDoneMoveToPose: MoveToPose motion running");
+    // ROS_DEBUG_STREAM("[BT] btIsDoneMoveToPose: MoveToPose motion
+    // running");
     return NodeStatus::FAILURE;
   }
 }
@@ -511,7 +623,8 @@ NodeStatus TuningImpedance::btIsDoneMoveToContact()
   }
   else
   {
-    // ROS_DEBUG("[BT] btIsDoneMoveToContact: MoveToContact motion running");
+    // ROS_DEBUG("[BT] btIsDoneMoveToContact: MoveToContact motion
+    // running");
     return NodeStatus::FAILURE;
   }
 }
@@ -519,8 +632,8 @@ NodeStatus TuningImpedance::btIsDoneMoveToContact()
 NodeStatus TuningImpedance::btNeedReset()
 {
   Vector3d eef_pos = controller_->getPositionFeedback();
-  ROS_DEBUG_STREAM_THROTTLE(0.5, "eef_pos " << eef_pos.transpose());
-  ROS_DEBUG_STREAM_THROTTLE(0.5, "reset_height " << reset_height_);
+  // ROS_DEBUG_STREAM_THROTTLE(0.5, "eef_pos " << eef_pos.transpose());
+  // ROS_DEBUG_STREAM_THROTTLE(0.5, "reset_height " << reset_height_);
   if (eef_pos(2) < reset_height_)
   {
     ROS_DEBUG("[BT] btNeedReset: prepare to reset");
@@ -590,6 +703,19 @@ NodeStatus TuningImpedance::btCheckRequestChange(TreeNode& self)
   {
     return NodeStatus::FAILURE;
   }
+}
+NodeStatus TuningImpedance::btResetOffsetForce()
+{
+  controller_->resetOffsetForce();
+  ROS_DEBUG("[BT] btResetOffsetForce: controller reset offset force");
+  return NodeStatus::SUCCESS;
+}
+
+NodeStatus TuningImpedance::btStartErrorLogging()
+{
+  errorLogging_ = true;
+  ROS_DEBUG("[BT] btResetOffsetForce: start logging error");
+  return NodeStatus::SUCCESS;
 }
 
 }  // namespace franka_cartesian_controller

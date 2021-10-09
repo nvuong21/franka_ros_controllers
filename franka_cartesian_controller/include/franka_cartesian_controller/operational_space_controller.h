@@ -53,8 +53,7 @@ class OperationalSpaceController
       std::shared_ptr<franka_hw::FrankaStateHandle> state_handle,
       std::shared_ptr<franka_hw::FrankaModelHandle> model_handle, Vector6d kp,
       double damping_ratio, Vector7d kp_nullspace,
-      int control_law_type = (int)
-          ControlLawType::FORCE_BASED_DECOUPLE);
+      int control_law_type = (int)ControlLawType::FORCE_BASED_DECOUPLE);
 
   // constructor if force torque sensor is used
   OperationalSpaceController(
@@ -63,8 +62,7 @@ class OperationalSpaceController
       std::shared_ptr<hardware_interface::ForceTorqueSensorHandle>
           ft_sensor_handle,
       Vector6d kp, double damping_ratio, Vector7d kp_nullspace,
-      int control_law_type = (int)
-          ControlLawType::FORCE_BASED_DECOUPLE);
+      int control_law_type = (int)ControlLawType::FORCE_BASED_DECOUPLE);
 
   // dtor
   ~OperationalSpaceController() {}
@@ -178,6 +176,8 @@ class OperationalSpaceController
   {
     eigen_utils::mapEigenToStdVector<Vector6d>(out, error_);
   }
+  Vector6d getPositionControlError() { return error_; }
+
   void getJointPosition(std::vector<double>& out)
   {
     eigen_utils::mapEigenToStdVector<Vector7d>(out, theta_);

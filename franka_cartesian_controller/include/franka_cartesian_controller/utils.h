@@ -19,6 +19,34 @@ const Matrix6d IDENTITY_6X6 = Matrix6d::Identity();
 const Matrix3d IDENTITY_3X3 = Matrix3d::Identity();
 const Matrix7d IDENTITY_7X7 = Matrix7d::Identity();
 
+template <class T>
+struct FixedSizeContainer
+{
+  FixedSizeContainer() {}
+  FixedSizeContainer(const int& size)
+  {
+    size_ = size;
+    data_.resize(size);
+    curr_index_ = -1;
+  }
+  FixedSizeContainer(const int& size, const T& default_val)
+      : FixedSizeContainer(size)
+  {
+    fill(data_.begin(), data_.end(), default_val);
+  }
+  void push_back(const T& val)
+  {
+    curr_index_ += 1;
+    data_[curr_index_ % size_] = val;
+  }
+  T get_latest() { return data_[curr_index_ % size_]; }
+
+  std::vector<T> data() { return data_; }
+
+  std::vector<T> data_;
+  int size_;
+  int curr_index_;
+};
 // saturate torque change
 inline void saturateTorqueRate(Vector7d& out, const Vector7d& tau_J_d,
                                const double delta_tau_max)

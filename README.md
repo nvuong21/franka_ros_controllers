@@ -38,15 +38,25 @@
       source $CATKIN_WS/devel/setup.sh
   you can also add this line to `.bashrc` to avoid repeat it every time.
 
-### install `BehaviorTree.CPP`
+### additional setup for tuning controller
 
-    sudo apt-get install libzmq3-dev libboost-dev
-    git clone git@github.com:BehaviorTree/BehaviorTree.CPP.git
-    cd BehaviorTree.CPP
-    mkdir build && cd build
-    cmake ..
-    make
-    sudo make install
+- install `BehaviorTree.CPP`
+
+      sudo apt-get install libzmq3-dev libboost-dev
+      git clone git@github.com:BehaviorTree/BehaviorTree.CPP.git
+      cd BehaviorTree.CPP
+      mkdir build && cd build
+      cmake ..
+      make
+      sudo make install
+
+- make the `cfg` file executable by navigating to `cfg` folder in `franka_cartesian_controller` and run `chmod a+x tuningController.cfg`
+- make the python scripts executable by ros
+
+      roscd franka_cartesian_controller
+      cd scipts
+      chmod a+x clear_error.py set_load.py controller_state_monitor.py
+
 
 <!-- - recompile `geometry2` package for python3 (assume that you use `conda`)
 
@@ -71,7 +81,21 @@
 
 ### tune cartesian controller
 
-- the first thing to do is to make the `cfg` file executable by navigating to `cfg` folder in `franka_cartesian_controller` and run `chmod a+x tuningController.cfg`
+repeat for each control law:
+
+- open file `tuning_config.yaml` and change `tuning_impedance/control_law` and corresponding default `tuning_impedance/gain/P`
+- run `roslaunch franka_cartesian_controller tuning_impedance.launch` (call this the *main terminal*)
+- in another terminal, run `rosrun rqt_reconfigure rqt_reconfigure` to open the GUI
+- choose axis to tune (x, y, z). Choose `none` will return to default pos
+- after choosing an axis, wait until the main terminal printing *Current stiffness estimation*
+- adjust the gain based on the chosen axis to achieve the desired stiffness
+- record the gain
+
+testing position control error on position tracking for each control law:
+
+- open file `tuning_config.yaml` and change `gain_tuner/control_law` and corresponding gain `gain_tuner/gain/P`
+- run `roslaunch franka_cartesian_controller gain_tuner.launch`
+- record the read position error on the terminal
 
 <!-- ### Files description
 

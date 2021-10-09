@@ -129,6 +129,8 @@ void GainTuner::starting(const ros::Time&)
   ROS_DEBUG_STREAM("move_to_pose done " << move_to_pose_motion_->isDone());
   elapsed_time_ = 0;
   delay_steps_ = 1000;
+  pos_error_buffer_ =
+      FixedSizeContainer<Vector3d>((int)(T_ / 1e-3), Vector3d::Constant(0));
 }
 
 void GainTuner::update(const ros::Time& now, const ros::Duration& period)
@@ -163,11 +165,11 @@ void GainTuner::update(const ros::Time& now, const ros::Duration& period)
   else if (motion_type_ == "sin")
   {
     double a = 0.05;
-    double T = 5;  // period of 1 cycle
-    double x = a * std::sin(2 * M_PI / T * elapsed_time_);
-    double y = 0.5 * a * std::sin(4 * M_PI / T * elapsed_time_);
-    double vx = a * 2 * M_PI / T * std::cos(2 * M_PI / T * elapsed_time_);
-    double vy = a * 2 * M_PI / T * std::cos(4 * M_PI / T * elapsed_time_);
+    // double T = 5;  // period of 1 cycle
+    double x = a * std::sin(2 * M_PI / T_ * elapsed_time_);
+    double y = 0.5 * a * std::sin(4 * M_PI / T_ * elapsed_time_);
+    double vx = a * 2 * M_PI / T_ * std::cos(2 * M_PI / T_ * elapsed_time_);
+    double vy = a * 2 * M_PI / T_ * std::cos(4 * M_PI / T_ * elapsed_time_);
     Vector3d delta_pd, pd;
     Vector6d vd;
     vd.setZero();
@@ -191,6 +193,17 @@ void GainTuner::update(const ros::Time& now, const ros::Duration& period)
     pd << pos_reference_ + delta_pd;
     controller_->updateState();
     tau_cmd = controller_->forward(pd, quat_reference_, vd);
+    // pos_error_buffer_
+    Vector6d pos_error = controller_->getPositionControlError();
+    pos_error_buffer_.push_back(pos_error.head(3).cwiseAbs() * 1000);
+    Vector3d avr_pos_error;
+    for (Vector3d v : pos_error_buffer_.data())
+    {
+      avr_pos_error += v;
+    }
+    avr_pos_error << avr_pos_error / (T_ / 1e-3);
+    ROS_DEBUG_STREAM_THROTTLE(
+        T_, "average error (mm) [x, y, z] = " << avr_pos_error.transpose());
   }
 
   for (size_t i = 0; i < 7; i++)

@@ -10,13 +10,16 @@
 #include <behaviortree_cpp_v3/loggers/bt_cout_logger.h>
 #include <controller_interface/multi_interface_controller.h>
 #include <dynamic_reconfigure/server.h>
+#include <franka_cartesian_controller/OSCControllerState.h>
 #include <franka_cartesian_controller/TuningImpedanceConfig.h>
 #include <franka_cartesian_controller/motion_primitives.h>
 #include <franka_cartesian_controller/operational_space_controller.h>
 #include <franka_hw/franka_model_interface.h>
 #include <franka_hw/franka_state_interface.h>
+#include <franka_hw/trigger_rate.h>
 #include <hardware_interface/force_torque_sensor_interface.h>
 #include <hardware_interface/joint_command_interface.h>
+#include <realtime_tools/realtime_publisher.h>
 
 #include "behaviortree_cpp_v3/bt_factory.h"
 #include "behaviortree_cpp_v3/decorator_node.h"
@@ -114,6 +117,8 @@ class TuningImpedance : public controller_interface::MultiInterfaceController<
   NodeStatus btCheckTuneZ();
   NodeStatus btCheckDefault();
   NodeStatus btCheckRequestChange(TreeNode& self);
+  NodeStatus btResetOffsetForce();
+  NodeStatus btStartErrorLogging();
 
   // joint handles to send command
   std::shared_ptr<franka_hw::FrankaStateHandle> state_handle_;
@@ -131,6 +136,11 @@ class TuningImpedance : public controller_interface::MultiInterfaceController<
   std::shared_ptr<motion_primitive::MoveToPose> move_to_pose_motion_;
   std::shared_ptr<motion_primitive::MoveToContact> move_to_contact_motion_;
   bool isMotionFinished_;
+
+  // publihser
+  realtime_tools::RealtimePublisher<OSCControllerState>
+      controller_state_publisher_;
+  franka_hw::TriggerRate pub_rate_;
 
   // dynamic reconfigure
   std::unique_ptr<dynamic_reconfigure::Server<
@@ -163,6 +173,7 @@ class TuningImpedance : public controller_interface::MultiInterfaceController<
   // bool isContact_;
   // bool initMotion_;
 
+  double elapsed_time_;
   // behavior tree
   BehaviorTreeFactory factory_;
   Tree bt_;
@@ -170,5 +181,11 @@ class TuningImpedance : public controller_interface::MultiInterfaceController<
   Vector7d tau_cmd_;
   double step_length_;  // incremental time
   std::unique_ptr<StdCoutLogger> logger_;
+
+  // error logging
+  bool errorLogging_;
+  FixedSizeContainer<Vector3d> pos_error_buffer_;
+  FixedSizeContainer<Vector3d> force_buffer_;
+  const int buffer_size_ = 50;
 };
 }  // namespace franka_cartesian_controller
