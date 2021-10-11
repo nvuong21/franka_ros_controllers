@@ -88,15 +88,15 @@ class FrankaHWForceTorqueSensor : public FrankaHW
       ROS_WARN_STREAM(
           "Parameter [~frame_id] not found, using default: " << frame_id);
 
-    hardware_interface::ForceTorqueSensorHandle ft_sensor_handle(
-        topic, frame_id, force_, torque_);
-    force_torque_sensor_interface_.registerHandle(ft_sensor_handle);
     registerInterface(&force_torque_sensor_interface_);
     ROS_INFO_NAMED("netft_ros_driver", "Loaded netft_ros_driver.");
 
     try
     {
       netft_.reset(new netft_rdt_driver::NetFTRDTDriver(ip_address));
+      hardware_interface::ForceTorqueSensorHandle ft_sensor_handle(
+          topic, frame_id, force_, torque_);
+      force_torque_sensor_interface_.registerHandle(ft_sensor_handle);
       isConnectFT_ = true;
     }
     catch (...)
