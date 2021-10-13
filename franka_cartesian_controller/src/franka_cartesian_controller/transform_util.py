@@ -422,8 +422,8 @@ def pos_quat_to_transformation(pos, quat):
         np.array: 4x4 homogeneous matrix
     """
     homo_pose_mat = np.zeros((4, 4), dtype=np.float32)
-    homo_pose_mat[:3, :3] = quat2mat(pose[1])
-    homo_pose_mat[:3, 3] = np.array(pose[0], dtype=np.float32)
+    homo_pose_mat[:3, :3] = quat2rotation(quat)
+    homo_pose_mat[:3, 3] = np.array(pos, dtype=np.float32)
     homo_pose_mat[3, 3] = 1.0
     return homo_pose_mat
 
@@ -1018,13 +1018,13 @@ def multiply_pose(pos1, quat1, pos2, quat2):
         pos2 = pos_A_in_B, quat2 = quat_A_in_B
 
     """
-    pose1 = pos_quat_to_transformation((pos1, quat1))
-    pose2 = pos_quat_to_transformation((pos2, quat2))
+    pose1 = pos_quat_to_transformation(pos1, quat1)
+    pose2 = pos_quat_to_transformation(pos2, quat2)
     pose_res = pose_in_A_to_pose_in_B(pose2, pose1)
     return mat2pose(pose_res)
 
 
 def pose_inverse(pos, quat):
-    pose = pos_quat_to_transformation((pos, quat))
+    pose = pos_quat_to_transformation(pos, quat)
     pinv = pose_inv(pose)
     return mat2pose(pinv)
