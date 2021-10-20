@@ -1,3 +1,4 @@
+#!/usr/bin/env python
 import numpy as np
 from franka_cartesian_controller import motion_generator
 import franka_cartesian_controller.transform_util as T

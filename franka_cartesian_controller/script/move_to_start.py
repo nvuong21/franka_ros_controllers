@@ -1,3 +1,4 @@
+#!/usr/bin/env python
 from franka_cartesian_controller import motion_generator
 
 robot = motion_generator.MotionGenerator(verbose="debug")
