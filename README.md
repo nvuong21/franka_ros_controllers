@@ -3,7 +3,7 @@
 ## Requirements
 
 - `ros-kinetic` for Ubuntu 16.04, `ros-melodic` for Ubuntu 18.04
-- realtime kernel and `libfranka` version 0.7.1: the installation guide can be found [here](https://frankaemika.github.io/docs/installation_linux.html). Need to checkout to tag `0.7.1` and build from source
+- realtime kernel and `libfranka` version 0.8.0: the installation guide can be found [here](https://frankaemika.github.io/docs/installation_linux.html). Need to checkout to tag `0.8.0` and build from source
 - `python`
 
 ## installation
@@ -72,3 +72,4 @@
 ## Known errors
 
 - get an error `make[1]: *** No rule to make target 'debian/canonical-certs.pem', needed by 'certs/x509_certificate_list'.  Stop.` when runnning `fakeroot ...`: run `scripts/config --disable SYSTEM_TRUSTED_KEYS` ([source](https://askubuntu.com/questions/1329538/compiling-the-kernel-5-11-11))
+- issues related to `yaml`: try downgrading by running `pip install yaml==5.4.1`
