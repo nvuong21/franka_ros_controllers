@@ -14,9 +14,7 @@ To build ``libfranka``, install the following dependencies from Ubuntu's package
 
     sudo apt install build-essential cmake git libpoco-dev libeigen3-dev
 
-Then, download the source code by cloning ``libfranka`` from `GitHub <https://github.com/frankaemika/libfranka>`__:
-
-.. code-block:: shell
+Then, download the source code by cloning ``libfranka`` from `GitHub <https://github.com/frankaemika/libfranka>`:
 
     git clone --recursive https://github.com/frankaemika/libfranka
     cd libfranka
@@ -24,8 +22,6 @@ Then, download the source code by cloning ``libfranka`` from `GitHub <https://gi
     git submodule update
 
 In the source directory, create a build directory and run CMake:
-
-.. code-block:: shell
 
     mkdir build
     cd build
