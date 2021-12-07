@@ -2,20 +2,51 @@
 
 ## Requirements
 
-- `ros-kinetic` for Ubuntu 16.04, `ros-melodic` for Ubuntu 18.04
-- realtime kernel and `libfranka` version 0.8.0: the installation guide can be found [here](https://frankaemika.github.io/docs/installation_linux.html). Need to checkout to tag `0.8.0` and build from source
+- `ros-kinetic` for Ubuntu 16.04, `ros-melodic` for Ubuntu 18.04 http://wiki.ros.org/ROS/Installation
 - `python`
 
 ## installation
 
+### Building libfranka
+
+
+To build ``libfranka``, install the following dependencies from Ubuntu's package manager::
+
+    sudo apt install build-essential cmake git libpoco-dev libeigen3-dev
+
+Then, download the source code by cloning ``libfranka`` from `GitHub <https://github.com/frankaemika/libfranka>`__:
+
+.. code-block:: shell
+
+    git clone --recursive https://github.com/frankaemika/libfranka
+    cd libfranka
+    git checkout 0.7.1
+    git submodule update
+
+In the source directory, create a build directory and run CMake:
+
+.. code-block:: shell
+
+    mkdir build
+    cd build
+    cmake -DCMAKE_BUILD_TYPE=Release ..
+    cmake --build .
+
+Note the installation path `LIBFRANKA_BUILD_PATH` (the path lead to your `build` folder) which will be needed to build the `franka_controllers` package
+
+### install `franka_controllers` (this repo)
+
 - create a catkin workspace if you dont have one
 
       mkdir -p catkin_ws/src && cd catkin_ws
-      catkin_init_workspace
+      <!-- catkin_init_workspace -->
       catkin_make
-  this will throw an error. This is fine and you can proceed to the next step
+  this might throw an error. This is fine and you can proceed to the next step
 
 - clone this repo to the `src` folder of your `$CATKIN_WS`
+
+      git clone https://github.com/nvuong21/franka_controllers.git
+
 - install dependencies
 
       pip install wstool
@@ -28,10 +59,10 @@
       rosdep update
       rosdep install --from-paths . --ignore-src -r -y --skip-keys libfranka
 
-- build packages
+- build packages (change `LIBFRANKA_BUILD_PATH` to your real path)
 
       cd $CATKIN_WS
-      catkin_make -DCMAKE_BUILD_TYPE=Release -DFranka_DIR:PATH=/path/to/libfranka/build
+      catkin_make -DCMAKE_BUILD_TYPE=Release -DFranka_DIR:PATH=LIBFRANKA_BUILD_PATH
 
 - finally run
 
@@ -51,6 +82,10 @@
 
 - install [`catkin_tool`](https://catkin-tools.readthedocs.io/en/latest/)
 - build the ROS package -->
+
+### install the realtime kernel
+
+please follow this guide https://frankaemika.github.io/docs/installation_linux.html#setting-up-the-real-time-kernel
 
 ## Usage
 
