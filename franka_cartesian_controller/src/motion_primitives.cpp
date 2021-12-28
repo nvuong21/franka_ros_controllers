@@ -28,6 +28,13 @@ Vector7d MoveToPose::step(double timestep)
   {
     status_ = MotionPrimitiveStatus::SUCCESS;
   }
+
+  ROS_DEBUG_STREAM_THROTTLE(0.5, "position_error" << std::endl
+                                                  << position_error.transpose());
+  ROS_DEBUG_STREAM_THROTTLE(0.5, "orientation_error"
+                                     << std::endl
+                                     << orientation_error.norm());
+
   // else
   // {
   //   status_ = MotionPrimitiveStatus::EXECUTING;
@@ -85,6 +92,72 @@ void MoveToPose::planMotion()
 {
   MotionPrimitiveBase::planMotion();
   ROS_DEBUG("MoveToPose: planned for motion");
+}
+
+// ---- MOVE TO POSE ACCURATE
+Vector7d MoveToPoseAccurate::step(double timestep)
+{
+  if (motion_time_ == 0.0)
+  {
+    ROS_DEBUG_STREAM("ki: " << ki_);
+    planMotion();
+  }
+  motion_time_ += timestep;
+  controller_->updateState();
+  // update motion status
+  // Vector3d eef_pos = controller_->getPositionFeedback();
+  // Quaterniond eef_quat = controller_->getOrientationFeedback();
+  Vector3d position_error, orientation_error;
+  position_error = target_pos_ - controller_->getPositionFeedback();
+  orientation_error = transformation::quaternionDifference(
+      controller_->getOrientationFeedback(), target_quat_);
+
+  if (motion_time_ > max_duration_)
+  {
+    status_ = MotionPrimitiveStatus::FAIL;
+  }
+  // else if (is_trajectory_end_ && position_error.norm() < kPositionFinished &&
+  //          orientation_error.norm() < kOrientationFinished)
+  // {
+  //   status_ = MotionPrimitiveStatus::SUCCESS;
+  // }
+  // else
+  // {
+  //   status_ = MotionPrimitiveStatus::EXECUTING;
+  // }
+
+  ROS_DEBUG_STREAM_THROTTLE(0.5, "position_error" << std::endl
+                                                  << position_error.transpose());
+  ROS_DEBUG_STREAM_THROTTLE(0.5, "orientation_error"
+                                     << std::endl
+                                     << orientation_error.norm());
+  // calculate tau_cmd
+  Vector7d tau_cmd;
+  Vector3d pd;
+  Quaterniond qd;
+  if (status_ == MotionPrimitiveStatus::EXECUTING)
+  {
+    is_trajectory_end_ =
+        traj_gen_.update(pd, qd, controller_->getPositionCommand(),
+                         controller_->getOrientationCommand(), timestep);
+    // fine adjustment
+    if (is_trajectory_end_) {
+      Vector3d delta_pd = ki_*position_error;
+      Vector3d delta_ori = ki_/8*orientation_error;
+      pd = controller_->getPositionCommand() + delta_pd;
+      qd = controller_->getOrientationCommand();
+      transformation::integrateOrientation(qd, delta_ori, 1);
+    }
+  }
+  else
+  {
+    pd = controller_->getPositionCommand();
+    qd = controller_->getOrientationCommand();
+    termination_time_.set(motion_time_);
+  }
+  tau_cmd = controller_->forward(pd, qd);
+  // ROS_DEBUG_STREAM_THROTTLE(0.5, "tau_cmd" << std::endl << tau_cmd);
+  return tau_cmd;
 }
 
 // ---- MOVE TO CONTACT

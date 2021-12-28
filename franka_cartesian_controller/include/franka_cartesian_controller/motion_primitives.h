@@ -197,7 +197,7 @@ class MoveToPose : public MotionPrimitiveBase
     return text.str();
   }
 
- private:
+ protected:
   // parameters (in world frame)
   Vector3d target_pos_;
   Quaterniond target_quat_;
@@ -216,6 +216,26 @@ class MoveToPose : public MotionPrimitiveBase
   bool is_trajectory_end_;
 
   void planMotion() override;
+};
+
+class MoveToPoseAccurate : public MoveToPose
+{
+ public:
+  MoveToPoseAccurate() : MoveToPose() {}  // default constructor
+  MoveToPoseAccurate(std::shared_ptr<OperationalSpaceController> controller,
+                     Vector6d kp, double damping_ratio)
+      : MoveToPose(controller, kp, damping_ratio)
+  {
+  }
+  MoveToPoseAccurate(std::shared_ptr<OperationalSpaceController> controller)
+      : MoveToPose(controller)
+  {
+  }
+  ~MoveToPoseAccurate() {}
+  Vector7d step(double timestep) override;
+
+ private:
+  double ki_{1e-2};
 };
 
 class MoveToContact : public MotionPrimitiveBase

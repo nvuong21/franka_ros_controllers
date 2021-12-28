@@ -429,11 +429,13 @@ bool MotionGenerator::runMotionPrimitive(RunMotionPrimitiveRequest& req,
     double rotation_speed = specific_params[Param::POSE_ROTATION_SPEED];
     double max_duration = specific_params[Param::POSE_MAX_DURATION];
     // init motion primitive
-    motion_primitive::MoveToPose motion(controller_, kp, damping_ratio);
+    motion_primitive::MoveToPoseAccurate motion(controller_, kp, damping_ratio);
+    // motion_primitive::MoveToPose motion(controller_, kp, damping_ratio);
     motion.setParam(target_pos_task, target_quat_task, linear_speed,
                     rotation_speed, max_duration, task_frame_pos,
                     task_frame_quat);
-    motion_ptr = std::make_shared<motion_primitive::MoveToPose>(motion);
+    motion_ptr = std::make_shared<motion_primitive::MoveToPoseAccurate>(motion);
+    // motion_ptr = std::make_shared<motion_primitive::MoveToPose>(motion);
   }
   break;
   case MotionPrimitive::MOVE_TO_CONTACT:
