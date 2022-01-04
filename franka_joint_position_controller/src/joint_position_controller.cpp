@@ -1,6 +1,6 @@
 #include <franka_joint_position_controller/joint_position_controller.h>
 #include <controller_interface/controller_base.h>
-#include <pluginlib/class_list_macros.h>
+#include <pluginlib/class_list_macros.hpp>
 
 bool FrankaJointPositionController::init(hardware_interface::RobotHW *robot_hw,
                                          ros::NodeHandle &nh)

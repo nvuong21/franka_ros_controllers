@@ -1,7 +1,7 @@
 #include <franka_cartesian_controller/MotionPrimitive.h>
 #include <franka_cartesian_controller/MotionPrimitiveParam.h>
 #include <franka_cartesian_controller/ros_motion_generator.h>
-#include <pluginlib/class_list_macros.h>
+#include <pluginlib/class_list_macros.hpp>
 
 namespace franka_cartesian_controller
 {

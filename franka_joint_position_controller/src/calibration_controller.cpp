@@ -1,6 +1,6 @@
 #include <controller_interface/controller_base.h>
 #include <franka_joint_position_controller/calibration_controller.h>
-#include <pluginlib/class_list_macros.h>
+#include <pluginlib/class_list_macros.hpp>
 #include <ros/time.h>
 
 bool CalibrationController::init(hardware_interface::RobotHW *robot_hw,

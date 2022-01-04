@@ -1,5 +1,5 @@
 #include <franka_cartesian_controller/osc_ros_controller.h>
-#include <pluginlib/class_list_macros.h>
+#include <pluginlib/class_list_macros.hpp>
 
 bool OSCRosController::init(hardware_interface::RobotHW* robot_hw,
                             ros::NodeHandle& nh)

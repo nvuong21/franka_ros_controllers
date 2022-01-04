@@ -1,0 +1,26 @@
+{
+  "configurations": [
+    {
+      "browse": {
+        "databaseFilename": "",
+        "limitSymbolsToIncludedHeaders": true
+      },
+      "includePath": [
+        "/home/nghia/franka_devel_ws/devel/include/**",
+        "/opt/ros/melodic/include/**",
+        "/home/nghia/miniconda3/envs/learnmp/include/**",
+        "/home/nghia/miniconda3/envs/learnmp/x86_64-conda-linux-gnu/sysroot/usr/include/**",
+        "/home/nghia/franka_devel_ws/src/franka_controllers/franka_cartesian_controller/include/**",
+        "/home/nghia/franka_devel_ws/src/franka_ros/franka_control/include/**",
+        "/home/nghia/franka_devel_ws/src/franka_ros/franka_example_controllers/include/**",
+        "/home/nghia/franka_devel_ws/src/franka_ros/franka_gripper/include/**",
+        "/home/nghia/franka_devel_ws/src/franka_ros/franka_hw/include/**",
+        "/home/nghia/franka_devel_ws/src/franka_controllers/franka_joint_position_controller/include/**",
+        "/home/nghia/franka_devel_ws/src/netft/netft_control/include/**",
+        "/usr/include/**"
+      ],
+      "name": "ROS"
+    }
+  ],
+  "version": 4
+}
