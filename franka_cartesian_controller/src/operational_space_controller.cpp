@@ -61,6 +61,9 @@ Vector7d OperationalSpaceController::forward(const Vector3d& pd,
     // position control
     // Vector6d u_position = inertia_ee_ * S_ * (Kp_ * error_ + Kd_ *
     // error_dot_);
+    // PD
+    Vector6d u_position =S_ * (Kp_ * error_ + Kd_ * error_dot_);
+
     // ---- DECOUPLE VER 1
     // Vector3d u_pos = inertia_ee_pos_ * S_.topLeftCorner(3, 3) *
     //                  (Kp_.topLeftCorner(3, 3) * error_.head(3) +
@@ -70,13 +73,14 @@ Vector7d OperationalSpaceController::forward(const Vector3d& pd,
     //                   Kd_.bottomRightCorner(3, 3) * error_dot_.tail(3));
 
     // ---- DECOUPLE VER 2
-    Vector3d u_pos = inertia_ee_.topLeftCorner(3, 3) * S_.topLeftCorner(3, 3) *
-                     (Kp_.topLeftCorner(3, 3) * error_.head(3) +
-                      Kd_.topLeftCorner(3, 3) * error_dot_.head(3));
-    Vector3d u_rot = inertia_ee_.bottomRightCorner(3, 3) *
-                     S_.bottomRightCorner(3, 3) *
-                     (Kp_.bottomRightCorner(3, 3) * error_.tail(3) +
-                      Kd_.bottomRightCorner(3, 3) * error_dot_.tail(3));
+    // Vector3d u_pos = inertia_ee_.topLeftCorner(3, 3) * S_.topLeftCorner(3, 3)
+    // *
+    //                  (Kp_.topLeftCorner(3, 3) * error_.head(3) +
+    //                   Kd_.topLeftCorner(3, 3) * error_dot_.head(3));
+    // Vector3d u_rot = inertia_ee_.bottomRightCorner(3, 3) *
+    //                  S_.bottomRightCorner(3, 3) *
+    //                  (Kp_.bottomRightCorner(3, 3) * error_.tail(3) +
+    //                   Kd_.bottomRightCorner(3, 3) * error_dot_.tail(3));
 
     // ROS_DEBUG_STREAM_THROTTLE(
     //     1, "scaled gain"
@@ -111,10 +115,11 @@ Vector7d OperationalSpaceController::forward(const Vector3d& pd,
 
     // tau_cmd = jacobian_.transpose() * (u_position + u_force) + coriolis_ +
     //           nullspace_matrix * tau_null;
-    tau_cmd = jacobian_.topRows(3).transpose() * u_pos +
-              jacobian_.bottomRows(3).transpose() * u_rot +
-              jacobian_.transpose() * u_force + coriolis_ +
-              nullspace_matrix * tau_null;
+    // tau_cmd = jacobian_.topRows(3).transpose() * u_pos +
+    //           jacobian_.bottomRows(3).transpose() * u_rot +
+    //           jacobian_.transpose() * u_force + coriolis_ +
+    //           nullspace_matrix * tau_null;
+    tau_cmd = jacobian_.transpose() * (u_position + u_force) + coriolis_;
     // saturate torque
     saturateTorqueRate(tau_cmd, prev_tau_cmd_, dtau_max_);
     // update compliant frame
