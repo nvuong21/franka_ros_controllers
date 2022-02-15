@@ -27,16 +27,16 @@ def set_load(args):
 
     motion_gen = MotionGenerator("debug")
     franka_control = FrankaControlInterface(init_node=False)
-    current_ee_flange = motion_gen.F_T_EE.copy()
-    current_ee_flange[2, 3] += offset
+    # current_ee_flange = motion_gen.F_T_EE.copy()
+    # current_ee_flange[2, 3] += offset
     franka_control.stop_controller("motion_generator")
     # set ee
-    franka_control.set_EEframe(current_ee_flange)
+    # franka_control.set_EEframe(current_ee_flange)
     # set load
     franka_control.setLoad(mass, com, inertia)
     franka_control.start_controller("motion_generator")
     rospy.sleep(0.1)
-    print(motion_gen.F_T_EE)
+    # print(motion_gen.F_T_EE)
 
 
 if __name__ == "__main__":
