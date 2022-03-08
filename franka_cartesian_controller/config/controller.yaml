@@ -27,7 +27,7 @@ motion_generator:
     - panda_joint7
   publish_rate: 500
   gain:
-    stiffness: [400.0, 400.0, 200.0, 400.0, 300., 2500.]
+    stiffness: [400.0, 400.0, 200.0, 400.0, 300., 5000.]
     # stiffness: [300.0, 300.0, 600.0, 600.0, 300., 500.]
     # stiffness: [100.0, 100.0, 100.0, 200.0, 100., 5000.]
     # damping_ratio: 0.5
