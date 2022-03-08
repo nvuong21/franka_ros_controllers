@@ -112,19 +112,22 @@ Vector7d MoveToPoseAccurate::step(double timestep)
   orientation_error = transformation::quaternionDifference(
       controller_->getOrientationFeedback(), target_quat_);
 
-  if (motion_time_ > max_duration_)
+  if (status_ != MotionPrimitiveStatus::SUCCESS)
   {
-    status_ = MotionPrimitiveStatus::FAIL;
+    if (motion_time_ > max_duration_)
+    {
+      status_ = MotionPrimitiveStatus::FAIL;
+    }
+    else if (is_trajectory_end_ && position_error.norm() < kPositionFinished &&
+             orientation_error.norm() < kOrientationFinished)
+    {
+      status_ = MotionPrimitiveStatus::SUCCESS;
+    }
+    else
+    {
+      status_ = MotionPrimitiveStatus::EXECUTING;
+    }
   }
-  // else if (is_trajectory_end_ && position_error.norm() < kPositionFinished &&
-  //          orientation_error.norm() < kOrientationFinished)
-  // {
-  //   status_ = MotionPrimitiveStatus::SUCCESS;
-  // }
-  // else
-  // {
-  //   status_ = MotionPrimitiveStatus::EXECUTING;
-  // }
 
   ROS_DEBUG_STREAM_THROTTLE(0.5, "position_error" << std::endl
                                                   << position_error.transpose());
