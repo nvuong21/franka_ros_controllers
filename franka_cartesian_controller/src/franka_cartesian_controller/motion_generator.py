@@ -17,9 +17,10 @@ from franka_cartesian_controller.msg import (
     OSCControllerState,
     EndEffectorStateStamped,
 )
-from franka_msgs.msg import FrankaState
+from franka_msgs.msg import FrankaState,ErrorRecoveryActionGoal, ErrorRecoveryAction
 from franka_cartesian_controller.srv import MotionGeneratorCommand
 from std_srvs.srv import Trigger, TriggerRequest
+import actionlib
 
 
 @dataclass
@@ -78,7 +79,9 @@ class MotionGenerator:
         self.service_set_reference_joint = create_service(
             "/motion_generator/set_reference_joint", Trigger, persistent=False
         )
-
+        self._error_recovery_pub=actionlib.SimpleActionClient('/franka_control/error_recovery', ErrorRecoveryAction)
+        self._error_recovery_pub.wait_for_server()
+        
         # controller state
         self._controller_state = dict(
             t=None,
@@ -92,7 +95,8 @@ class MotionGenerator:
         self._robot_state = dict(
             t=None,
             F_T_EE=None,
-            q=None
+            q=None,
+            mode=None
         )
 
         # controller state subscriber
@@ -154,7 +158,17 @@ class MotionGenerator:
             self._franka_state_callback,
             queue_size=1,
         )
-
+        timeout = 5
+        start_time = rospy.get_time()
+        while self._robot_state["t"] is None:
+            if (rospy.get_time() - start_time) > timeout:
+                rospy.logerr("Timed out waiting for joint_states topic")
+                return
+            rospy.sleep(0.01)
+            if rospy.is_shutdown():
+                return
+        rospy.logdebug(f"Subscribed to {franka_state_topic} topic")
+        
     def _controller_state_callback(self, msg):
         self._controller_state["t"] = msg.header.stamp.to_sec()
         self._controller_state["current"].position = msg.current.position
@@ -178,6 +192,7 @@ class MotionGenerator:
         self._robot_state["t"] = msg.time
         self._robot_state["F_T_EE"] = msg.F_T_EE
         self._robot_state["q"] = msg.q
+        self._robot_state["mode"] = msg.robot_mode
 
     def request_motion(self, motion_type: str, params: dict):
         print(params)
@@ -462,6 +477,15 @@ class MotionGenerator:
             linear_speed=0.01,
             rotation_speed=0.1,
         )
+
+    def error_recovery(self):
+        goal = ErrorRecoveryActionGoal()
+        self._error_recovery_pub.send_goal(goal)
+        self._error_recovery_pub.wait_for_result(rospy.Duration.from_sec(2.0))
+        
+    @property
+    def robot_mode(self):
+        return self._robot_state["mode"]
 
     @property
     def controller_state(self):
