@@ -1,4 +1,4 @@
-#!/usr/bin/env python
+#!/usr/bin/env python3
 from franka_cartesian_controller import motion_generator
 
 robot = motion_generator.MotionGenerator(verbose="debug")
@@ -11,8 +11,16 @@ robot.move_to_pose_request(
     target_quat=[0, 1, 0, 0.0],
     linear_speed=0.05,
     rotation_speed=0.5,
-    max_duration=6,
+    max_duration=10,
 )
+
+# robot.move_to_pose_request(
+#     target_pos=[0.306725, 0.000161307, 0.463166],
+#     target_quat=[0, 0, 1, 0.0],
+#     linear_speed=0.05,
+#     rotation_speed=0.5,
+#     max_duration=6,
+# )
 
 #experiment
 # robot.move_to_pose_request(
