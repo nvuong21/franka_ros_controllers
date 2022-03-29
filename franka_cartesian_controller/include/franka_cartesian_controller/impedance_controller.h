@@ -46,14 +46,15 @@ class ImpedanceController: public controller_interface::MultiInterfaceController
 {
  public:
 
-  // require for ROS
+  //--------------- Interface for Ros --------------------------------------------------------------------
   bool init(hardware_interface::RobotHW* robot_hw, ros::NodeHandle& root_nh,
-            ros::NodeHandle& controller_nh, ros::NodeHandle& controller_subscriber_nh) override;
+            ros::NodeHandle& controller_nh) override;
   void starting(const ros::Time&) override;
   void update(const ros::Time&, const ros::Duration& period) override;
 
+  //--------------- Controller -----------------------------------------------------------------------------
 
-
+    // State of the end effector ------------------------------------------------
   struct EndEffectorState
   {
     EndEffectorState()
@@ -64,6 +65,8 @@ class ImpedanceController: public controller_interface::MultiInterfaceController
       velocity.setZero();
       force.setZero();
     }
+
+    void updateState();
 
     void setToCurrent(const franka::RobotState& robot_state)
     {
@@ -92,14 +95,11 @@ class ImpedanceController: public controller_interface::MultiInterfaceController
     Vector6d force;
   };
 
-  // constructor
+    // Controller ---- constructor--------------------------------------------------------------
   ImpedanceController(
       std::shared_ptr<franka_hw::FrankaStateHandle> state_handle,
       std::shared_ptr<franka_hw::FrankaModelHandle> model_handle, 
-      std::shared_ptr<hardware_interface::ForceTorqueSensorHandle>
-          ft_sensor_handle,
-      Vector6d kp, Vector6d kd, Vector6d kf, 
-      Vector7d kp_nullspace, Vector7d kd_nullspace)
+      Vector6d kp, Vector6d kd, Vector6d kf)
   {
     state_handle_ = state_handle;
     model_handle_ = model_handle;
@@ -109,8 +109,8 @@ class ImpedanceController: public controller_interface::MultiInterfaceController
     Kd_ = kd.asDiagonal();
     Kf_ = kf.asDiagonal();
 
-    Kp_nullspace_ = Eigen::DiagonalMatrix<double, 7>(kp_nullspace);
-    Kd_nullspace_ = Eigen::DiagonalMatrix<double, 7>(kd_nullspace);
+    // Kp_nullspace_ = Eigen::DiagonalMatrix<double, 7>(kp_nullspace);
+    // Kd_nullspace_ = Eigen::DiagonalMatrix<double, 7>(kd_nullspace);
 
     desired_ = EndEffectorState();
     current_ = EndEffectorState();
@@ -131,16 +131,24 @@ class ImpedanceController: public controller_interface::MultiInterfaceController
     f_offset_rs_.setZero();
   }
 
+  ImpedanceController(
+      std::shared_ptr<franka_hw::FrankaStateHandle> state_handle,
+      std::shared_ptr<franka_hw::FrankaModelHandle> model_handle, 
+      std::shared_ptr<hardware_interface::ForceTorqueSensorHandle> ft_sensor_handle,
+      Vector6d kp, Vector6d kd, Vector6d kf)
+      : OperationalSpaceController(state_handle, model_handle, kp, kd, kf)
+  {
+    ft_sensor_handle_ = ft_sensor_handle;
+    useForceTorqueSensor = true;
+  }
 
   ~ImpedanceController() {}
 
-  // compute joint torque output from input
+    // Controller --- compute joint torque output from input
   Vector7d forward(const Vector3d& pd, const Quaterniond& qd,
                    const Vector6d& vd = Vector6d::Zero(),
                    const Vector6d& fd = Vector6d::Zero(),
                    const Vector3d& u_rl = Vector3d::Zero());
-  // update state is separated from forward because one may need to
-  // update state, calculate other stuffs, then forward controller
   Vector7d updateAndForward(const Vector3d& pd, const Quaterniond& qd,
                             const Vector6d& vd = Vector6d::Zero(),
                             const Vector6d& fd = Vector6d::Zero(),
@@ -150,7 +158,7 @@ class ImpedanceController: public controller_interface::MultiInterfaceController
     return forward(pd, qd, vd, fd, u_rl);
   }
 
-  // set start controller
+    // Controller --- start, reset, and stop----------------------------------------------------
   void start();
   void stop() { isRunning = false; }
   void resetOffsetForce()
@@ -175,6 +183,8 @@ class ImpedanceController: public controller_interface::MultiInterfaceController
     }
     current_.force = f_offset_;
   }
+
+    // Sensor: wrench in the end effector frame (note not the global frame yet) ------------
   Vector6d readFtSensor()
   {
     Vector6d force;
@@ -185,166 +195,58 @@ class ImpedanceController: public controller_interface::MultiInterfaceController
     return -transformation::transform_wrench(force, EE_p_S_, EE_q_S_);
   }
 
-  void updateState();
 
-  // setters
+  // Set parameters ----------------------------------------------------------------------
   void setGain(const Vector6d& kp, const Vector6d& kd, const Vector6d& kf) 
-  { Kp_=kp.asDiagonal(); 
+  { Kp_ = kp.asDiagonal(); 
     Kd_ = kd.asDiagonal();
     Kf_ = kf.asDiagonal();
   }
 
+ 
 
+  // Read data ----------------------------------------------------------------------------
 
-  void setReferenceJointNullspace()
-  {
-    franka::RobotState state = state_handle_->getRobotState();
-    theta_reference_ = Vector7d::Map(state.q.data());
-  }
-
-  // getters
-  Vector6d getStiffnessVector() { return Kp_.diagonal(); }
-
-
-  Quaterniond getOrientationCommand() { return qc_; }
-  void getOrientationCommand(std::vector<double>& out)
-  {
-    std::vector<double> qvec;
-    qvec.push_back(qc_.w());
-    qvec.push_back(qc_.x());
-    qvec.push_back(qc_.y());
-    qvec.push_back(qc_.z());
-    out = qvec;
-  }
-  void getEulerAnglesCommand(std::vector<double>& out)
-  {
-    eigen_utils::mapEigenToStdVector<Vector3d>(out, desired_.euler_angles);
-  }
-
-  Vector6d getVelocityCommand() { return desired_.velocity; }
-  void getVelocityCommand(std::vector<double>& out)
-  {
-    eigen_utils::mapEigenToStdVector<Vector6d>(out, desired_.velocity);
-  }
-
-  Vector6d getForceCommand() { return desired_.force; }
-  void getForceCommand(std::vector<double>& out)
-  {
-    eigen_utils::mapEigenToStdVector<Vector6d>(out, desired_.force);
-  }
-
-  Vector3d getPositionFeedback() { return current_.position; }
-  void getPositionFeedback(std::vector<double>& out)
-  {
-    eigen_utils::mapEigenToStdVector<Vector3d>(out, current_.position);
-  }
-
-  Quaterniond getOrientationFeedback() { return current_.quaternion; }
-  void getOrientationFeedback(std::vector<double>& out)
-  {
-    std::vector<double> qvec;
-    qvec.push_back(current_.quaternion.w());
-    qvec.push_back(current_.quaternion.x());
-    qvec.push_back(current_.quaternion.y());
-    qvec.push_back(current_.quaternion.z());
-    out = qvec;
-  }
-  void getEulerAnglesFeedback(std::vector<double>& out)
-  {
-    eigen_utils::mapEigenToStdVector<Vector3d>(out, current_.euler_angles);
-  }
-
-  Vector6d getVelocityFeedback() { return current_.velocity; }
-  void getVelocityFeedback(std::vector<double>& out)
-  {
-    eigen_utils::mapEigenToStdVector<Vector6d>(out, current_.velocity);
-  }
-
-  Vector6d getForceFeedback() { return current_.force - f_offset_; }
-  void getForceFeedback(std::vector<double>& out)
-  {
-    eigen_utils::mapEigenToStdVector<Vector6d>(out, current_.force - f_offset_);
-  }
-  Vector6d getInternalForceMeasure()
-  {
-    if (useForceTorqueSensor)
-      return f_rs_ - f_offset_rs_;
-    else
-      return getForceFeedback();
-  }
-  void getInternalForceMeasure(std::vector<double>& out)
-  {
-    if (useForceTorqueSensor)
-      eigen_utils::mapEigenToStdVector<Vector6d>(out, f_rs_ - f_offset_rs_);
-    else
-      getForceFeedback(out);
-  }
-
-  void getPositionControlError(std::vector<double>& out)
-  {
-    eigen_utils::mapEigenToStdVector<Vector6d>(out, error_);
-  }
-  void getJointPosition(std::vector<double>& out)
-  {
-    eigen_utils::mapEigenToStdVector<Vector7d>(out, theta_);
-  }
-
-
-  Vector7d getPrevTauCmd()
-  {
-    franka::RobotState robot_state = state_handle_->getRobotState();
-    Vector7d prev_tau_cmd(Vector7d::Map(robot_state.tau_J_d.data()));
-    return prev_tau_cmd;
-  }
 
  protected:
+
+  // Controller --------------------------------------------------------------------------------------------
   // handles to get robot states and sensor data.
   std::shared_ptr<franka_hw::FrankaStateHandle> state_handle_;
   std::shared_ptr<franka_hw::FrankaModelHandle> model_handle_;
-  std::shared_ptr<hardware_interface::ForceTorqueSensorHandle>
-      ft_sensor_handle_;
+  std::shared_ptr<hardware_interface::ForceTorqueSensorHandle> ft_sensor_handle_;
 
-  // controller input
+  // Desired state 
   EndEffectorState desired_;
 
-  // feedbacks, force and velocity is filtered by low pass filter
+
+  // Command from RL
+  Vector3d u_rl_;
+
+  // force and velocity is filtered by low pass filter
   EndEffectorState current_;
   Vector6d error_;
   Vector6d error_dot_;
+
   // offset force
   Vector6d f_offset_;
+
   // force from robot_state
   Vector6d f_rs_;
   Vector6d f_offset_rs_;
-
-  // compliant frame (set to current eef position in the force
-  // control direction)
-  Vector3d pc_;
-  Quaterniond qc_;
 
   // controller gain
   Matrix6d Kp_;
   Matrix6d Kd_;
   Matrix6d Kf_;
 
-
-  // nullspace
-  Matrix7d Kp_nullspace_;
-  Matrix7d Kd_nullspace_;
-  Vector7d theta_reference_;  // reference joint position
-  Vector7d theta_;            // current joint pos
-
+  // dq (filtered to compute v)
   Vector7d dq_filter_;
+
   Eigen::Matrix<double, 6, 7> jacobian_;
-  // weighted pseudo inverse of jacobian
-  Eigen::Matrix<double, 7, 6> jacobian_pinv_;
   Matrix7d mass_matrix_;
-  // Matrix6d inertia_ee_;      // end-effector inertia
-  // Matrix3d inertia_ee_pos_;  // end-effector inertia
-  // Matrix3d inertia_ee_rot_;  // end-effector inertia
   Vector7d coriolis_;
   Vector7d prev_tau_cmd_;
-
 
   // sensor frame in end-effector
   Vector3d EE_p_S_;
@@ -359,6 +261,8 @@ class ImpedanceController: public controller_interface::MultiInterfaceController
   // low pass filter param
   const double alpha_{0.97};  // reach 95% of target after 0.3s
 
+
+  // ROS interface -----------------------------------------------------------------------------------------------------------
 
   ros::Subscriber sub_command_;
   realtime_tools::RealtimeBuffer<std::vector<double>> command_buffer_;
@@ -381,14 +285,15 @@ class ImpedanceController: public controller_interface::MultiInterfaceController
 
 
  private:
-  // joint handles to send command
+  // ROS interface --------------------------------------------------------------------------------------------------------
+    // joint handles to send command
   std::vector<hardware_interface::JointHandle> joint_handles_;
-  realtime_tools::RealtimePublisher<OSCControllerState>
-      controller_state_publisher_;
-  // end-effector in task frame
-  realtime_tools::RealtimePublisher<EndEffectorStateStamped>
-      eef_task_publisher_;
-  // motion primitive infor
-  realtime_tools::RealtimePublisher<MotionPrimitiveInfo> mp_status_publisher_;
+
+    // publish rate
+  franka_hw::TriggerRate publish_rate_;
+
+    // publisher (end-effector state)
+  realtime_tools::RealtimePublisher<EndEffectorStateStamped> eef_task_publisher_;
+
 
 };

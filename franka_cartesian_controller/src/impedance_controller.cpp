@@ -3,147 +3,10 @@
 #include <pluginlib/class_list_macros.h>
 
 
-
-Vector7d ImpedanceController::forward(const Vector3d& pd,
-                                             const Quaterniond& qd,
-                                             const Vector6d& vd,
-                                             const Vector6d& fd, 
-                                             const Vector3d& u_rl)
-{
-  Vector7d tau_cmd;
-  if (!isRunning)
-  {
-    tau_cmd = Vector7d::Zero();
-  }
-  else
-  {
-
-    // ROS_DEBUG_STREAM_THROTTLE(0.01, "Kp" << std::endl<< Kp_);
-    // ROS_DEBUG_STREAM_THROTTLE(0.01, "Kd" << std::endl<<Kd_);
-    Vector3d u_rl_ = u_rl  
-    desired_.position = pd;
-    desired_.quaternion = qd;
-    desired_.euler_angles = qd.toRotationMatrix().eulerAngles(0, 1, 2);
-    for (size_t i = 0; i < 3; i++)
-    {
-      // if (i != 1)
-      // {
-      //   if (desired_.euler_angles(i) >M_PI)
-      //   {
-      //     desired_.euler_angles(i) -= M_PI;
-      //   }
-      //   else if (desired_.euler_angles(i) > M_PI)
-      //   {
-      //     desired_.euler_angles(i) -= 2 * M_PI;
-      //   }
-      // }
-      // else
-      // {
-      // }
-      if (desired_.euler_angles(i) <= -M_PI / 2)
-      {
-        desired_.euler_angles(i) += M_PI;
-      }
-      else if (desired_.euler_angles(i) > M_PI / 2)
-      {
-        desired_.euler_angles(i) -= M_PI;
-      }
-    }
-
-    desired_.velocity = vd;
-    desired_.force = fd;
-
-    // position error
-    error_.head(3) = desired_.position - current_.position;
-    // orientation error
-    error_.tail(3) = transformation::quaternionDifference(current_.quaternion,
-                                                          desired_.quaternion);
-    error_dot_ = desired_.velocity - current_.velocity;
-
-    // position control
-    Vector3d u_pos = Kp_.topLeftCorner(3, 3) * error_.head(3) +
-                      Kd_.topLeftCorner(3, 3) * error_dot_.head(3);
-    Vector3d u_rot = Kp_.bottomRightCorner(3, 3) * error_.tail(3) +
-                      Kd_.bottomRightCorner(3, 3) * error_dot_.tail(3);
-
-    // force controler
-    Vector6d u_force = Kf_ * desired_.force;
-
-    Eigen::MatrixXd jacobian_pinv_;
-    pseudoInverse(jacobian_, jacobian_pinv_, true);
-    
-    tau_cmd = mass_matrix_ * (jacobian_pinv_.leftCols(3) * (u_pos + u_rl_) + 
-              jacobian_.rightCols(3) * u_rot +
-              jacobian_pinv_ * u_force + coriolis_);
+// Controller Functions ------------------------------------------------------------------------------------------------------
 
 
-
-    // Vector6d u_position = inertia_ee_ * S_ * (Kp_ * error_ + Kd_ *
-    // error_dot_);
-    // ---- DECOUPLE VER 1
-    // Vector3d u_pos = inertia_ee_pos_ * S_.topLeftCorner(3, 3) *
-    //                  (Kp_.topLeftCorner(3, 3) * error_.head(3) +
-    //                   Kd_.topLeftCorner(3, 3) * error_dot_.head(3));
-    // Vector3d u_rot = inertia_ee_rot_ * S_.bottomRightCorner(3, 3) *
-    //                  (Kp_.bottomRightCorner(3, 3) * error_.tail(3) +
-    //                   Kd_.bottomRightCorner(3, 3) * error_dot_.tail(3));
-
-    // // ---- DECOUPLE VER 2
-    // Vector3d u_pos = inertia_ee_.topLeftCorner(3, 3) * S_.topLeftCorner(3, 3) *
-    //                  (Kp_.topLeftCorner(3, 3) * error_.head(3) +
-    //                   Kd_.topLeftCorner(3, 3) * error_dot_.head(3));
-    // Vector3d u_rot = inertia_ee_.bottomRightCorner(3, 3) *
-    //                  S_.bottomRightCorner(3, 3) *
-    //                  (Kp_.bottomRightCorner(3, 3) * error_.tail(3) +
-    //                   Kd_.bottomRightCorner(3, 3) * error_dot_.tail(3));
-
-    // ROS_DEBUG_STREAM_THROTTLE(
-    //     1, "scaled gain"
-    //            << std::endl
-    //            << inertia_ee_ * Kp_);
-
-    // ROS_DEBUG_STREAM_THROTTLE(
-    //     1, "inertia matrix"
-    //            << std::endl
-    //            << inertia_ee_);
-
-    // ROS_DEBUG_STREAM_THROTTLE(
-    //     1, "scaled gain pos"
-    //            << std::endl
-    //            << inertia_ee_.topLeftCorner(3, 3) * Kp_.topLeftCorner(3, 3));
-    // ROS_DEBUG_STREAM_THROTTLE(1, "scaled gain orientation"
-    //                                  << std::endl
-    //                                  << inertia_ee_.bottomRightCorner(3, 3) *
-    //                                         Kp_.bottomRightCorner(3, 3));
-
-    // ROS_DEBUG_STREAM_THROTTLE(1, "jacobian" << std::endl << jacobian_);
-    // ROS_DEBUG_STREAM_THROTTLE(1, "mass matrix" << std::endl << mass_matrix_);
-
-
-    // nullspace torque
-    // ------------------------ TODO: Nullspace ------------------------------------------
-    // Matrix7d nullspace_matrix =
-    //     mass_matrix_ * (IDENTITY_7X7 - jacobian_pinv_ * jacobian_);
-    // // Matrix7d nullspace_matrix = IDENTITY_7X7 - jacobian_pinv_ * jacobian_;
-    // Vector7d tau_null = Kp_nullspace_ * (theta_reference_ - theta_) -
-    //                     Kd_nullspace_ * dq_filter_;
-
-    // tau_cmd = jacobian_.transpose() * (u_position + u_force) + coriolis_ +
-    //           nullspace_matrix * tau_null;
-    // tau_cmd = jacobian_.topRows(3).transpose() * u_pos +
-    //           jacobian_.bottomRows(3).transpose() * u_rot +
-    //           jacobian_.transpose() * u_force + coriolis_ +
-    //           nullspace_matrix * tau_null;
-
-
-
-
-    // saturate torque
-    saturateTorqueRate(tau_cmd, prev_tau_cmd_, dtau_max_);
-  }
-  return tau_cmd;
-}
-
+  // controller: initialize (filers and offsets) ---------------------------------------
 void ImpedanceController::start()
 {
   franka::RobotState robot_state = state_handle_->getRobotState();
@@ -182,39 +45,87 @@ void ImpedanceController::start()
     f_offset_ = transformation::transformSpatial(fK, current_.quaternion);
   }
 
-
   // reset compliant frame
-
-  dq_filter_.setZero();
   isRunning = true;
-  // reference for nullspace
-  theta_reference_ = Vector7d::Map(robot_state.q.data());
+  dq_filter_.setZero();
+
 }
 
-void ImpedanceController::updateState()
+  // Controller: compute torque -------------------------------------------------------------------------
+Vector7d ImpedanceController::forward(const Vector3d& pd,
+                                             const Quaterniond& qd,
+                                             const Vector6d& vd,
+                                             const Vector6d& fd, 
+                                             const Vector3d& u_rl)
 {
+  Vector7d tau_cmd;
+  if (!isRunning)
+  {
+    tau_cmd = Vector7d::Zero();
+  }
+  else
+  {
+    u_rl_ = u_rl  
+    desired_.position = pd;
+    desired_.quaternion = qd;
+    desired_.euler_angles = qd.toRotationMatrix().eulerAngles(0, 1, 2);
+    for (size_t i = 0; i < 3; i++)
+    {
+      if (desired_.euler_angles(i) <= -M_PI / 2)
+      {
+        desired_.euler_angles(i) += M_PI;
+      }
+      else if (desired_.euler_angles(i) > M_PI / 2)
+      {
+        desired_.euler_angles(i) -= M_PI;
+      }
+    }
+
+    desired_.velocity = vd;
+    desired_.force = fd;
+
+    // position error
+    error_.head(3) = desired_.position - current_.position;
+    // orientation error
+    error_.tail(3) = transformation::quaternionDifference(current_.quaternion,
+                                                          desired_.quaternion);
+    error_dot_ = desired_.velocity - current_.velocity;
+
+    // position PD control
+    Vector3d u_pos = Kp_.topLeftCorner(3, 3) * error_.head(3) +
+                      Kd_.topLeftCorner(3, 3) * error_dot_.head(3);
+    Vector3d u_rot = Kp_.bottomRightCorner(3, 3) * error_.tail(3) +
+                      Kd_.bottomRightCorner(3, 3) * error_dot_.tail(3);
+
+    // force P controler
+    Vector6d u_force = Kf_ * desired_.force;
+
+    Eigen::MatrixXd jacobian_transpose_pinv;
+    pseudoInverse(jacobian_, jacobian_pinv_, true);
+    
+    // ======================== TODO =====================================
+    // ============== This is not correct yet ================================
+    tau_cmd = mass_matrix_ * (jacobian_pinv_.leftCols(3) * (u_pos + u_rl_) + 
+              jacobian_pinv_.rightCols(3) * u_rot ) + coriolis_;
+
+    // saturate torque
+    saturateTorqueRate(tau_cmd, prev_tau_cmd_, dtau_max_);
+  }
+  return tau_cmd;
+}
+
+
+  // Controller: update current_
+void ImpedanceController::updateState()
+{ 
+  // Current Pose 
   franka::RobotState robot_state = state_handle_->getRobotState();
-  theta_ = Vector7d::Map(robot_state.q.data());
   Eigen::Affine3d Tee(Eigen::Matrix4d::Map(robot_state.O_T_EE.data()));
   current_.position = Tee.translation();
   current_.quaternion = Tee.linear();
   current_.euler_angles = Tee.linear().eulerAngles(0, 1, 2);
   for (size_t i = 0; i < 3; i++)
   {
-    // if (i != 1)
-    // {
-    //   if (current_.euler_angles(i) <= -M_PI)
-    //   {
-    //     current_.euler_angles(i) += 2 * M_PI;
-    //   }
-    //   else if (current_.euler_angles(i) > M_PI)
-    //   {
-    //     current_.euler_angles(i) -= 2 * M_PI;
-    //   }
-    // }
-    // else
-    // {
-    // }
     if (current_.euler_angles(i) <= -M_PI / 2)
     {
       current_.euler_angles(i) += M_PI;
@@ -224,18 +135,15 @@ void ImpedanceController::updateState()
       current_.euler_angles(i) -= M_PI;
     }
   }
-  // update filter state
-  Vector7d dq(Vector7d::Map(robot_state.dq.data()));
-  dq_filter_ = (1 - alpha_) * dq_filter_ + alpha_ * dq;
+
+  // Current wrench (filtered)
   Vector6d force;
   if (useForceTorqueSensor)
   {
-    force =
-        transformation::transformSpatial(readFtSensor(), current_.quaternion);
+    force = transformation::transformSpatial(readFtSensor(), current_.quaternion);
     // ROS_DEBUG_STREAM_THROTTLE(1., "force "<<std::endl << force);
     Vector6d fK(Vector6d::Map(robot_state.K_F_ext_hat_K.data()));
-    Vector6d current_force_rs =
-        transformation::transformSpatial(fK, current_.quaternion);
+    Vector6d current_force_rs = transformation::transformSpatial(fK, current_.quaternion);
     f_rs_ = (1 - alpha_) * f_rs_ + alpha_ * current_force_rs;
     // f_rs_ = (1 - alpha_) * f_rs_ + alpha_ * fK;
   }
@@ -244,11 +152,17 @@ void ImpedanceController::updateState()
     Vector6d fK = Vector6d::Map(robot_state.K_F_ext_hat_K.data());
     force = transformation::transformSpatial(fK, current_.quaternion);
   }
+
   current_.force = (1 - alpha_) * current_.force + alpha_ * force;
 
-  std::array<double, 42> jacobian_array =
-      model_handle_->getZeroJacobian(franka::Frame::kEndEffector);
+  // Current Jacobian (dx = J dq)
+  std::array<double, 42> jacobian_array = model_handle_->getZeroJacobian(franka::Frame::kEndEffector);
   jacobian_ = Eigen::Matrix<double, 6, 7>::Map(jacobian_array.data());
+
+  
+  // Current velocity (computed from dq via Jacobian; dq is filtered.)
+  Vector7d dq(Vector7d::Map(robot_state.dq.data()));
+  dq_filter_ = (1 - alpha_) * dq_filter_ + alpha_ * dq;
   current_.velocity = jacobian_ * dq_filter_;
 
   std::array<double, 7> coriolis_array = model_handle_->getCoriolis();
@@ -256,28 +170,17 @@ void ImpedanceController::updateState()
 
   std::array<double, 49> mass_array = model_handle_->getMass();
   mass_matrix_ = Matrix7d::Map(mass_array.data());
-  // calculate end-effector inertia
-  // Matrix7d Minv = mass_matrix_.inverse();
-  // Matrix3d inertia_ee_pos_inverse, inertia_ee_rot_inverse;
-  // Matrix6d inertia_ee_inverse;
-  // inertia_ee_pos_inverse =
-  //     jacobian_.topRows(3) * Minv * jacobian_.topRows(3).transpose();
-  // inertia_ee_rot_inverse =
-  //     jacobian_.bottomRows(3) * Minv * jacobian_.bottomRows(3).transpose();
-  // inertia_ee_inverse = jacobian_ * Minv * jacobian_.transpose();
-  // inertia_ee_ = inertia_ee_inverse.inverse();
-  // inertia_ee_pos_ = inertia_ee_pos_inverse.inverse();
-  // inertia_ee_rot_ = inertia_ee_rot_inverse.inverse();
+
   prev_tau_cmd_ = Vector7d::Map(robot_state.tau_J_d.data());
 }
 
 
 
-
+// ROS interface -------------------------------------------------------------------------------------------------------------
+  // Initialize controller, publisher, subscriber.  
 bool ImpedanceController::init(hardware_interface::RobotHW* robot_hw,
                            ros::NodeHandle& root_nh,
-                           ros::NodeHandle& controller_nh, 
-                           ros::NodeHandle& controller_subscriber_nh)
+                           ros::NodeHandle& controller_nh)
 {
   // Read .yaml parameters
   std::string arm_id;
@@ -404,21 +307,30 @@ bool ImpedanceController::init(hardware_interface::RobotHW* robot_hw,
 
 
   // state publisher
-  controller_state_publisher_.init(controller_nh, "controller_state", 1);
   eef_task_publisher_.init(controller_nh, "eef_state_task", 1);
-  mp_status_publisher_.init(controller_nh, "mp_status", 1);
   // subscriber
-  sub_command_ = controller_subscriber_nh.subscribe<std_msgs::Float64MultiArray>(
+  sub_command_ = controller_nh.subscribe<std_msgs::Float64MultiArray>(
       "policy_command", 1, &ImpedanceController::commandCB, this);
 
 
+
+
+  // initialize controller
+  if (hasFtSensor)
+  {
+    ImpedanceController(state_handle_, model_handle_, ft_sensor_handle_, kp, kd, kf);
+  }
+  else
+  {
+    ImpedanceController(state_handle_, model_handle_, kp, kd, kf);
+  }
   return true;
 }
-
-void MotionGenerator::starting()
+ //
+void ImpedanceController::starting()
 {
   // initialize controller
-  controller_->start();
+  start();
 }
 
 
@@ -427,27 +339,12 @@ void MotionGenerator::starting()
 
 void MotionGenerator::update()
 {
-  // get curretn motion primtive
-  curr_motion_box_.get(curr_motion_ptr_);
 
-  // if (debug_rate_()) ROS_DEBUG_STREAM("time of box ptr " <<
-  // curr_motion_ptr_->getMotionTime());
+  // Read from the command buffer 
+  std::vector<double> &joint_target_vector = *command_buffer_.readFromRT();
+  // Run the controller 
 
-  old_time_data_ = *(time_data_.readFromRT());
 
-  // update time data
-  TimeData time_data;
-  time_data.time = time;      // Cache current time
-  time_data.period = period;  // Cache current control period
-  time_data.uptime =
-      old_time_data_.uptime + period;  // Update controller uptime
-  time_data_.writeFromNonRT(time_data);
-
-  // update motion primitive
-  // NOTE the motion primitive should handle the case when status
-  // is SUCCESS or FAIL
-  Vector7d tau_cmd = curr_motion_ptr_->step(period.toSec());
-  motion_primitive_status_ = curr_motion_ptr_->getMotionStatus();
 
   // write to hardware
   for (size_t i = 0; i < 7; i++)

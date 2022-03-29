@@ -15,6 +15,3 @@ impedance_controller:
     kd: []
     kf: []
 
-
-franka_state_controller:
-  publish_rate: 500   # override publish_rate in franka_control
