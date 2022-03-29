@@ -205,7 +205,7 @@ class MotionGenerator:
     def grasp(self, width, speed=0.03):
 
         goal = GraspGoal()
-        #goal.width = 0.058 #closing width
+        #goal.width = 0.058 (closing width), 0.2 (opening width) 
         goal.width = width
         goal.speed = speed
         goal.force = 2

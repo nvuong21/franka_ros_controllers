@@ -210,7 +210,7 @@ def getPlane_and_towelPCloud(o3d_PCloud):
 
     towelPCD = outlier_cloud #.voxel_down_sample(voxel_size=5)
     planePCD = inlier_cloud
-    return [planePCD, towelPCD, plane_model]
+    return planePCD, towelPCD, plane_model
 
 def get_combined_pcd(num_pcds):
     openCam("150534")
@@ -237,7 +237,7 @@ def get_highest_point(o3d_PCloud):
     my_pcd_npArray=my_pcd_npArray_unrounded.round()
     pruned_npArray = pruneWorkspaceInDepthMap(my_pcd_npArray,475,1100,-400,400,150,460)
     pruned_PCloud = np_ArrayToO3d_PCloud(pruned_npArray)
-    displayPCloud(pruned_PCloud)
+    #displayPCloud(pruned_PCloud)
     planePCD, towel_raw_PCD, plane_eqn_coeffs = getPlane_and_towelPCloud(pruned_PCloud)
     #displayPCloud(planePCD)
     #displayPCloud(towel_raw_PCD)
@@ -248,12 +248,12 @@ def get_highest_point(o3d_PCloud):
             new_towel_pts.append(i.tolist())
     step1_towel_npArray = numpy.asarray(new_towel_pts)
     step1_towel_pcd = np_ArrayToO3d_PCloud(step1_towel_npArray)
-    print("displaying step1")
-    displayPCloud(step1_towel_pcd)
+    #print("displaying step1")
+    #displayPCloud(step1_towel_pcd)
     cl, indx = step1_towel_pcd.remove_statistical_outlier(nb_neighbors=20, std_ratio=0.75)
     step2_towel_pcd = step1_towel_pcd.select_by_index(indx)
-    print("displaying step2")
-    displayPCloud(step2_towel_pcd)
+    #print("displaying step2")
+    #displayPCloud(step2_towel_pcd)
     cl1, indx1 = step2_towel_pcd.remove_radius_outlier(nb_points=200,radius = 50)
     final_towel_pcd = step2_towel_pcd.select_by_index(indx1)
     print("displaying final")
@@ -261,20 +261,22 @@ def get_highest_point(o3d_PCloud):
     final_towel_npArray = o3d_PCloudToNp_array(final_towel_pcd)
     heights_list = []
     highest_z = 0
+    dist_den = ((plane_eqn_coeffs[0]**2)+(plane_eqn_coeffs[1]**2)+(plane_eqn_coeffs[2]**2))**0.5
     for j in final_towel_npArray:
-        height_temp = ((plane_eqn_coeffs[0]*j[0])+(plane_eqn_coeffs[1]*j[1])+(plane_eqn_coeffs[2]*j[2])+(plane_eqn_coeffs[3]))
+        height_temp = ((plane_eqn_coeffs[0]*j[0])+(plane_eqn_coeffs[1]*j[1])+(plane_eqn_coeffs[2]*j[2])+(plane_eqn_coeffs[3]))/dist_den
         if height_temp>highest_z:
             highest_z = height_temp
         heights_list.append(height_temp)
     top_twenty_pct_height = []
     highest_xyz = []
     for k in range(len(heights_list)):
-        if heights_list[k]==highest_z:
-            highest_xyz = final_towel_npArray[k]
-            top_twenty_pct_height.append(final_towel_npArray[k])
-        elif heights_list[k]>0.8*highest_z:
-            top_twenty_pct_height.append(final_towel_npArray[k])
-    top_twenty_pct_height_npArray = numpy.array(top_twenty_pct_height)
+        if heights_list[k]>10:
+            if heights_list[k]==highest_z:
+                highest_xyz = final_towel_npArray[k]
+                top_twenty_pct_height.append(final_towel_npArray[k])
+            elif heights_list[k]>0.8*highest_z:
+                top_twenty_pct_height.append(final_towel_npArray[k])
+        top_twenty_pct_height_npArray = numpy.array(top_twenty_pct_height)
     print(top_twenty_pct_height_npArray.shape)
     print(highest_z)
     print(highest_xyz)

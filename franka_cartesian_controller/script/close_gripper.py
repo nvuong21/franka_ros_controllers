@@ -9,8 +9,6 @@ import cv2
 
 # import Gripper_Action_Client as G
 
-import visionUtils_V2 as v
-
 def main():
     robot = motion_generator.MotionGenerator(verbose="debug")
 

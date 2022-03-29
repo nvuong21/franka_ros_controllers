@@ -48,16 +48,16 @@ def main():
     o3d_PCloud_depthMap1.points = o3d.utility.Vector3dVector(npArray_depthMap1)
     o3d_PCloud_depthMap, ind = o3d_PCloud_depthMap1.remove_radius_outlier(nb_points = 20, radius = 50)
     v.displayPCloud(o3d_PCloud_depthMap)
-    visual_check = int(input("continue?(0 to abort, 1 to proceed\n"))
-    if visual_check==0:
-        raise SystemExit
+    #visual_check = int(input("continue?(0 to abort, 1 to proceed\n"))
+    #if visual_check==0:
+    #    raise SystemExit
     #npArray_depthMap = v.o3d_PCloudToNp_array(o3d_PCloud_depthMap)
     #minMaxDict = v.getMinMaxCoords(npArray_depthMap)
     #print("printing min max dict\n")
     #print(minMaxDict)
     [planePCD, towelPCD, towel_coeffs] = v.getPlane_and_towelPCloud(o3d_PCloud_depthMap)
-    v.displayPCloud(planePCD)
-    v.displayPCloud(towelPCD)
+    #v.displayPCloud(planePCD)
+    #v.displayPCloud(towelPCD)
     print(towel_coeffs)
     #print("getting max z for plane")
     #planeZmax = v.get_highest_point(planePCD)[2]
@@ -94,7 +94,7 @@ def main():
     grasp_pos[2] = z
     print("grasp pose is {}".format(grasp_pos))
     #move to grasp pose
-
+    noUseCamStop = int(input("input an integer to continue execution\n"))
     robot.move_to_pose_request(
         target_pos = above_pos,
         target_quat = grasp_quat,
@@ -112,26 +112,26 @@ def main():
     )
 
     #close the gripper
-    try:
-        #rospy.init_node('grasp_client')
-        result = robot.grasp(width=0.058)  #close: 0.058, open: 0.2
-        if result:
-            rospy.loginfo("Goal execution Done!")
+    # try:
+    #     #rospy.init_node('grasp_client')
+    #     result = robot.grasp(width=0.058)  #close: 0.058, open: 0.2
+    #     if result:
+    #         rospy.loginfo("Goal execution Done!")
 
-    except rospy.ROSInterruptException:
-        rospy.loginfo("testing finished")
+    # except rospy.ROSInterruptException:
+    #     rospy.loginfo("testing finished")
 
 
     #lift it up
-    lift_pos = grasp_pos
-    lift_pos[2] += 0.5 - d
-    robot.move_to_pose_request(
-        target_pos = lift_pos,
-        target_quat = grasp_quat,
-        linear_speed=0.05,
-        rotation_speed=0.5,
-        max_duration = 15
-    )
+    # lift_pos = grasp_pos
+    # lift_pos[2] += 0.5 - d
+    # robot.move_to_pose_request(
+    #     target_pos = lift_pos,
+    #     target_quat = grasp_quat,
+    #     linear_speed=0.05,
+    #     rotation_speed=0.5,
+    #     max_duration = 15
+    #)
     # robot.move_to_contact_request(
     #     direction=[0, 0, 1, 0, 0, 0],
     #     speed=0.01,

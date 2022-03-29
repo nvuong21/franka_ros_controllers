@@ -3,6 +3,7 @@ import numpy as np
 #import sys
 #sys.path.append()
 from franka_cartesian_controller import motion_generator
+from franka_cartesian_controller import common
 from franka_cartesian_controller import transform_util as T
 from pyquaternion import Quaternion
 
@@ -55,14 +56,33 @@ robot.move_to_pose_request(
     max_duration=10,
     )
 
+#Experiment: Move Fixed Distance
+# to_move = 0.02
+# robot.move_fixed_distance_request(
+#         direction=[0,0,0,0,1,0],
+#         speed = 0.05,
+#         target_distance=to_move,
+#     )
+
+#Expirement: Finding centre of given table
+# robot.move_to_pose_request(
+#     target_pos=[0.606725, 0.000161307, 0.247166], #y: 0.070161307
+#     target_quat= [0, 1, 0, 0.0],  #xp2: [0.378, 0.926, 0, 0.0], xp3: [0,0.707,0.707,0.0] #xp3: 0, 0.577,0.8167,0.0
+#     linear_speed=0.05,
+#     rotation_speed=0.5,
+#     max_duration=10,
+#     )
+
 #Experiment: Table Touch
 # robot.move_to_pose_request(
-#     target_pos=[0.506725, 0.000161307, 0.247166],
+#     target_pos=[0.506725, 0, 0.247166], #0.000161307
 #     target_quat=[0, 1, 0, 0.0],
 #     linear_speed=0.05,
 #     rotation_speed=0.5,
 #     max_duration=10,
 # )
+
+
 
 #Experiment: moving along table
 # robot.move_to_contact_request(
@@ -70,25 +90,24 @@ robot.move_to_pose_request(
 #     speed=0.005, #0.005
 #     max_duration=5, #5
 #     force_thresh=5,
-#     target_force=10,
-#     kp=[100, 100, 200, 0, 0, 0],
+#     target_force=[0,0,-10,0,0,0]
 # )
 
 #Experiment: Understanding rotations
-axis = np.array([0, 0, 1])
-angle = np.pi/4
-desired_quat = T.rotate_quat(robot.eef_quat, axis * angle)
+# axis = np.array([0, 0, 1])
+# angle = np.pi/4
+# desired_quat = T.rotate_quat(robot.eef_quat, axis * angle)
 
 # current_quat=robot.eef_quat
-# target_quat=T.rotate_quat(current_quat, np.array([0,1,0])*(-np.pi/8))
+# desired_quat=T.rotate_quat(current_quat, np.array([0,0,1])*(-np.pi))
 
-robot.move_to_pose_request(
-    target_pos=[0.306725, 0.000161307, 0.463166], 
-    target_quat= desired_quat,
-    linear_speed=0.05,
-    rotation_speed=0.5,
-    max_duration=10,
-    )
+# robot.move_to_pose_request(
+#     target_pos=robot.eef_pos, 
+#     target_quat= desired_quat,
+#     linear_speed=0.05,
+#     rotation_speed=0.5,
+#     max_duration=10,
+#     )
 
 # x_in_meters = float(input("input x to set in metres: "))
 # y_in_meters = float(input("input y to set in metres: "))
