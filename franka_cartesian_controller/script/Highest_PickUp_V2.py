@@ -8,6 +8,7 @@ import open3d as o3d
 import cv2
 
 import visionUtils_V2 as v
+import newVisionTech as nv
 
 #import sys
 #sys.path.append("/home/dell/franka_catkin_ws/src/franka_ros/franka_gripper/src/franka_gripper_node.cpp")
@@ -27,7 +28,7 @@ def main():
 
     #go to a starting position
     robot.move_to_pose_request(
-        target_pos=[0.306725, 0.000161307, 0.463166],
+        target_pos=[0.236725, 0.000161307, 0.563166],
         target_quat=[0, 1, 0, 0.0],
         linear_speed=0.05,
         rotation_speed=0.5,
@@ -35,19 +36,19 @@ def main():
     )
 
     time.sleep(0.2)
-
+    camera_serial = "150534"
     #get data from camera
     v.openCam("150534")
     v.captureImages(serial="150534")
-    raw_npArray_depthMap = v.getDepthMap(serial="150534")
-    o3d.io.write_point_cloud("ridges.pcd",v.np_ArrayToO3d_PCloud(raw_npArray_depthMap))
-    v.closeCam()
-    npArray_depthMap1 = v.pruneWorkspaceInDepthMap(raw_npArray_depthMap,475,1100,-400,400,150,460)
-    print(npArray_depthMap1)
-    o3d_PCloud_depthMap1 = o3d.geometry.PointCloud()
-    o3d_PCloud_depthMap1.points = o3d.utility.Vector3dVector(npArray_depthMap1)
-    o3d_PCloud_depthMap, ind = o3d_PCloud_depthMap1.remove_radius_outlier(nb_points = 20, radius = 50)
-    v.displayPCloud(o3d_PCloud_depthMap)
+    #raw_npArray_depthMap = v.getDepthMap(serial="150534")
+    #o3d.io.write_point_cloud("ridges.pcd",v.np_ArrayToO3d_PCloud(raw_npArray_depthMap))
+    #v.closeCam()
+    #npArray_depthMap1 = v.pruneWorkspaceInDepthMap(raw_npArray_depthMap,475,1100,-400,400,150,460)
+    #print(npArray_depthMap1)
+    #o3d_PCloud_depthMap1 = o3d.geometry.PointCloud()
+    #o3d_PCloud_depthMap1.points = o3d.utility.Vector3dVector(npArray_depthMap1)
+    #o3d_PCloud_depthMap, ind = o3d_PCloud_depthMap1.remove_radius_outlier(nb_points = 20, radius = 50)
+    #v.displayPCloud(o3d_PCloud_depthMap)
     #visual_check = int(input("continue?(0 to abort, 1 to proceed\n"))
     #if visual_check==0:
     #    raise SystemExit
@@ -55,10 +56,10 @@ def main():
     #minMaxDict = v.getMinMaxCoords(npArray_depthMap)
     #print("printing min max dict\n")
     #print(minMaxDict)
-    [planePCD, towelPCD, towel_coeffs] = v.getPlane_and_towelPCloud(o3d_PCloud_depthMap)
+    planePCD, towelPCD, plane_coeffs =v.getPlane_and_towelPCloud(nv.denoise_pCloud(pcl=nv.get_combined_pcd(5,camera_serial)))#v.getPlane_and_towelPCloud(o3d_PCloud_depthMap)
     #v.displayPCloud(planePCD)
     #v.displayPCloud(towelPCD)
-    print(towel_coeffs)
+    #print(towel_coeffs)
     #print("getting max z for plane")
     #planeZmax = v.get_highest_point(planePCD)[2]
     #plane_npArray = v.o3d_PCloudToNp_array(planePCD)
@@ -68,16 +69,20 @@ def main():
     # planeZmax = ((planeMinMaxDict['zMaxPoint'][2])/1000)
 
     print("getting maxes for towel")
-    highest_point_pos_mm = v.get_highest_point(towelPCD)#[minMaxDict['zMaxPoint'][0]/1000,((minMaxDict['zMaxPoint'][1]/1000)),((minMaxDict['zMaxPoint'][2]/1000))] #get from camera
+    #highest_point_pos_mm = v.get_highest_point(towelPCD)#[minMaxDict['zMaxPoint'][0]/1000,((minMaxDict['zMaxPoint'][1]/1000)),((minMaxDict['zMaxPoint'][2]/1000))] #get from camera
+    #highest_point_pos = []
+    #for coordinates_xyz_1 in highest_point_pos_mm:
+    #    highest_point_pos.append(coordinates_xyz_1/1000)
+    #print(highest_point_pos)
+    #planeZmaxIn_mm = (-1*((towel_coeffs[0]*highest_point_pos[0])+(towel_coeffs[1]*highest_point_pos[1])+(towel_coeffs[3])))/(towel_coeffs[2])
+    #z = highest_point_pos[2]
+    #d = z - planeZmaxIn_mm/1000                                                 #distance between table and highest point 
+    highest_point_pos_mm = nv.get_highest_point(towelPCD)
     highest_point_pos = []
     for coordinates_xyz_1 in highest_point_pos_mm:
         highest_point_pos.append(coordinates_xyz_1/1000)
-    print(highest_point_pos)
-    planeZmaxIn_mm = (-1*((towel_coeffs[0]*highest_point_pos[0])+(towel_coeffs[1]*highest_point_pos[1])+(towel_coeffs[3])))/(towel_coeffs[2])
     z = highest_point_pos[2]
-    d = z - planeZmaxIn_mm/1000                                                 #distance between table and highest point 
-    
-
+    d = nv.get_perp_distance_from_plane(highest_point_pos,plane_coeffs)
     #calculate grasp pose
     grasp_quat = [0, 1, 0, 0.0]                           #aligning z axis with veritcal axis at highest point and horizontal plane as xy plane
     

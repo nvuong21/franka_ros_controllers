@@ -9,6 +9,13 @@ def get_perp_distance_from_plane(point_xyz_list,plane_coeffs_list):
 	distance = ((point_xyz_list[0]*plane_coeffs_list[0])+(point_xyz_list[1]*plane_coeffs_list[1])+(point_xyz_list[2]*plane_coeffs_list[2])+(plane_coeffs_list[3]))/(((plane_coeffs_list[0]**2)+(plane_coeffs_list[1]**2)+(plane_coeffs_list[2]**2))**0.5)
 	return distance
 
+def get_dist_bet_points(point1,point2):
+        dist = 0
+        for i in range(3):
+                dist+=abs((point1[i]**2)-(point2[i]**2))
+        dist = dist**0.5
+        return dist
+
 def get_combined_pcd(num_pcds,cam_serial):
 	#v.openCam(cam_serial)
 	#v.captureImages(serial=cam_serial)
@@ -19,10 +26,10 @@ def get_combined_pcd(num_pcds,cam_serial):
 	for i in range(num_pcds):
 		v.captureImages(serial=cam_serial)
 		raw_npArray_depthMap = v.getDepthMap(serial=cam_serial)
-		npArray_depthMap = v.pruneWorkspaceInDepthMap(raw_npArray_depthMap,290,1000,-450,350,100,900)
+		npArray_depthMap = v.pruneWorkspaceInDepthMap(raw_npArray_depthMap,170,770,-230,440,145,350)
 		for j in  npArray_depthMap:
 			netPointsList.append(j.tolist())
-		#print('got pcl1')
+		#print('got pcl')
 	netPointsNp = np.array(netPointsList)
 	netPointsPCloud = v.np_ArrayToO3d_PCloud(netPointsNp)
 	v.displayPCloud(netPointsPCloud)
@@ -45,6 +52,20 @@ def denoise_pCloud(pcl,nb_points_=16,nb_neighbors_=20,std_ratio_=0.75,radius_=50
 	#print("st5")
 	print("denoised")
 	return return_pcl
+
+def get_highest_point(inputPCD):
+        planePCD, towelPCD, plane_eqn_coeffs = v.getPlane_and_towelPCloud(inputPCD)
+        print("plane eqn coeffs are: {}".format(plane_eqn_coeffs))
+        towelPCD_denoised = denoise_pCloud(pcl=towelPCD,downsample_k=5)
+        highest_coords = []
+        highest_z = -10000
+        for i in v.o3d_PCloudToNp_array(towelPCD_denoised):
+                point_to_plane_dist=get_perp_distance_from_plane(i,plane_eqn_coeffs)
+                if point_to_plane_dist>highest_z:
+                        highest_z = point_to_plane_dist
+                        highest_coords = i.tolist()
+        return highest_coords
+
 
 def get_lowest_point_while_hanging(camera_serial):
 	#v.openCam(camera_serial)
@@ -94,5 +115,8 @@ if __name__=="__main__":
 	args = parser.parse_args(sys.argv[1:])
 
 	camera_serial = args.serial
-	lowest_h, lowest_coords, above_plane_npArray = get_lowest_point_while_hanging(camera_serial=camera_serial)
-	print("lowest h: {},\nlowest coords: {}".format(lowest_h,lowest_coords))
+	#lowest_h, lowest_coords, above_plane_npArray = get_lowest_point_while_hanging(camera_serial=camera_serial)
+	#print("lowest h: {},\nlowest coords: {}".format(lowest_h,lowest_coords))
+	v.openCam(camera_serial)
+	point = get_highest_point(denoise_pCloud(get_combined_pcd(5,camera_serial)))
+	v.closeCam()

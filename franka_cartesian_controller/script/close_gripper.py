@@ -15,7 +15,7 @@ def main():
     #close the gripper
     try:
         #rospy.init_node('grasp_client')
-        result = robot.grasp(width=0.2)  #close: 0.058, open: 0.2
+        result = robot.grasp(width=0.058)  #close: 0.058, open: 0.2
         if result:
             rospy.loginfo("Goal execution Done!")
 

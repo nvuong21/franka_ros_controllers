@@ -12,6 +12,8 @@ import time
 import pandas as pd
 import numpy
 import cv2
+import newVisionTech as nv
+
 
 def get_camera_node(serial):
     root = NxLibItem()  # References the root
@@ -208,21 +210,25 @@ def getPlane_and_towelPCloud(o3d_PCloud):
     #                              		lookat=[2.1813, 2.0619, 2.0999],
     #                              		up=[0.1204, -0.9852, 0.1215])
 
-    towelPCD = outlier_cloud #.voxel_down_sample(voxel_size=5)
+    towelPCD_1 = outlier_cloud #.voxel_down_sample(voxel_size=5)
     planePCD = inlier_cloud
-    return planePCD, towelPCD, plane_model
+    #for i in o3d_PCloudToNp_array(towelPCD_1):
+#	if nv.get_perp_distance_from_plane(i.tolist(),plane_model)>0:
+#            newTowelList.append(i.tolist())
+#        np.np 
+    return planePCD, towelPCD_1, plane_model
 
 def get_combined_pcd(num_pcds):
     openCam("150534")
     captureImages(serial="150534")
     raw_npArray_depthMap = getDepthMap(serial="150534")
-    npArray_depthMap = pruneWorkspaceInDepthMap(raw_npArray_depthMap,475,1100,-400,400,150,460)
+    npArray_depthMap = pruneWorkspaceInDepthMap(raw_npArray_depthMap,170,770,-230,440,145,350)
     displayPCloud(np_ArrayToO3d_PCloud((npArray_depthMap)))
     netPointsList = []
     for i in range(num_pcds):
         captureImages(serial="150534")
         raw_npArray_depthMap = getDepthMap(serial="150534")
-        npArray_depthMap = pruneWorkspaceInDepthMap(raw_npArray_depthMap,475,1100,-400,400,150,460)
+        npArray_depthMap = pruneWorkspaceInDepthMap(raw_npArray_depthMap,170,770,-230,440,145,350)
         #displayPCloud(np_ArrayToO3d_PCloud((npArray_depthMap)))
         for j in  npArray_depthMap:
             netPointsList.append(j.tolist())
@@ -235,7 +241,7 @@ def get_combined_pcd(num_pcds):
 def get_highest_point(o3d_PCloud):
     my_pcd_npArray_unrounded = o3d_PCloudToNp_array(o3d_PCloud)
     my_pcd_npArray=my_pcd_npArray_unrounded.round()
-    pruned_npArray = pruneWorkspaceInDepthMap(my_pcd_npArray,475,1100,-400,400,150,460)
+    pruned_npArray = pruneWorkspaceInDepthMap(my_pcd_npArray,170,770,-230,440,145,350)
     pruned_PCloud = np_ArrayToO3d_PCloud(pruned_npArray)
     #displayPCloud(pruned_PCloud)
     planePCD, towel_raw_PCD, plane_eqn_coeffs = getPlane_and_towelPCloud(pruned_PCloud)

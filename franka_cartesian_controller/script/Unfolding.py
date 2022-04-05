@@ -6,7 +6,7 @@ from franka_cartesian_controller import motion_generator
 from franka_cartesian_controller import transform_util as T
 import open3d as o3d
 import cv2
-
+import move_to_pose_example.py
 import visionUtils_V2 as v
 import  newVisionTech as nv
 
@@ -23,7 +23,7 @@ def main():
 
     # #go to a starting position
     robot.move_to_pose_request(
-        target_pos=[0.256725, 0.000161307, 0.463166],
+        target_pos=[0.236725, 0.000161307, 0.563166],
         target_quat=[0, 1, 0, 0.0],
         linear_speed=0.05,
         rotation_speed=0.5,
@@ -70,7 +70,7 @@ def main():
     print(highest_point_pos)
     planeZmaxIn_mm = (-1*((towel_coeffs[0]*highest_point_pos[0])+(towel_coeffs[1]*highest_point_pos[1])+(towel_coeffs[3])))/(towel_coeffs[2])
     z = highest_point_pos[2]
-    d = z - planeZmaxIn_mm/1000                                                 #distance between table and highest point 
+    d = z - planeZmaxIn_mm/1000      #distance between table and highest point 
     
 
 
@@ -121,7 +121,7 @@ def main():
 
     #lift it up
     lift_pos = grasp_pos
-    lift_pos[2] += 0.5 - d
+    lift_pos[2] += 0.45 - d
     robot.move_to_pose_request(
         target_pos = lift_pos,
         target_quat = grasp_quat,
@@ -129,6 +129,11 @@ def main():
         rotation_speed=0.5,
         max_duration = 15
     )
+
+    #rotate around to remove the folds upon themselves
+    print("Removing entanglement")
+    remove_entanglement()
+    print("Removed entanglement.")
     ###############################################################################picked up highest point###########################
     #turn 90 degs three times for the camera to take pics and find the lowest point
     rot = 0
@@ -196,6 +201,8 @@ def main():
         target_distance=to_move
     )
     print("Moved fixed distance in x and y.")
+
+    time.sleep(0.2)
  
     #finding line through them
     l = lowest_point_pos[0] - held_pos[0]
@@ -215,6 +222,8 @@ def main():
     )
     print("Aligned to the horizontal line")
 
+    time.sleep(0.2)
+
     #move down so that lowest point touches the table
     robot.move_fixed_distance_request(
         direction=[0,0,0,0,0,-1],
@@ -223,6 +232,8 @@ def main():
     )
 
     print("Moved down, Lowest point should touch table")
+
+    time.sleep(0.2)
 
     #move sideways down so that entire cloth is now on table
     target_pos = []
