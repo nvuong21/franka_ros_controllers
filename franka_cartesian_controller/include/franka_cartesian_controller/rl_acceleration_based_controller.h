@@ -8,53 +8,18 @@
 #include <franka_hw/franka_state_interface.h>
 #include <hardware_interface/force_torque_sensor_interface.h>
 
-#include <controller_interface/multi_interface_controller.h>
-#include <franka_cartesian_controller/EndEffectorStateStamped.h>
-#include <franka_cartesian_controller/MotionGeneratorCommand.h>
-#include <franka_cartesian_controller/MotionPrimitiveInfo.h>
-#include <franka_cartesian_controller/OSCControllerState.h>
-#include <franka_cartesian_controller/motion_primitives.h>
-#include <franka_cartesian_controller/operational_space_controller.h>
-#include <franka_hw/franka_model_interface.h>
-#include <franka_hw/franka_state_interface.h>
-#include <franka_hw/trigger_rate.h>
-#include <geometry_msgs/Transform.h>
-#include <hardware_interface/force_torque_sensor_interface.h>
-#include <hardware_interface/joint_command_interface.h>
-#include <hardware_interface/robot_hw.h>
-#include <realtime_tools/realtime_box.h>
-#include <realtime_tools/realtime_buffer.h>
-#include <realtime_tools/realtime_publisher.h>
-#include <ros/time.h>
-#include <std_srvs/Trigger.h>
 
-
-
-
-// impedance controller:
+// rl acceleration-based controller:
 // 
 //
 // input: desired eef position, orientation, velocity and force, u from RL
 // matrix to define
 //        which degree of freedom that perform motion control
 // output: joint torque
-class ImpedanceController: public controller_interface::MultiInterfaceController<
-                            franka_hw::FrankaModelInterface,
-                            hardware_interface::EffortJointInterface,
-                            franka_hw::FrankaStateInterface,
-                            hardware_interface::ForceTorqueSensorInterface>
+class RLAccelerationBasedController: 
 {
  public:
-
-  //--------------- Interface for Ros --------------------------------------------------------------------
-  bool init(hardware_interface::RobotHW* robot_hw, ros::NodeHandle& root_nh,
-            ros::NodeHandle& controller_nh) override;
-  void starting(const ros::Time&) override;
-  void update(const ros::Time&, const ros::Duration& period) override;
-
-  //--------------- Controller -----------------------------------------------------------------------------
-
-    // State of the end effector ------------------------------------------------
+  // State of the end effector ------------------------------------------------
   struct EndEffectorState
   {
     EndEffectorState()
@@ -66,7 +31,7 @@ class ImpedanceController: public controller_interface::MultiInterfaceController
       force.setZero();
     }
 
-    void updateState();
+    EndEffectorState updateState();
 
     void setToCurrent(const franka::RobotState& robot_state)
     {
@@ -95,7 +60,7 @@ class ImpedanceController: public controller_interface::MultiInterfaceController
     Vector6d force;
   };
 
-    // Controller ---- constructor--------------------------------------------------------------
+  // Controller ---- constructor--------------------------------------------------------------
   ImpedanceController(
       std::shared_ptr<franka_hw::FrankaStateHandle> state_handle,
       std::shared_ptr<franka_hw::FrankaModelHandle> model_handle, 
@@ -154,11 +119,11 @@ class ImpedanceController: public controller_interface::MultiInterfaceController
                             const Vector6d& fd = Vector6d::Zero(),
                             const Vector3d& u_rl = Vector3d::Zero())
   {
-    updateState();
+    EndEffectorState current_state = updateState();
     return forward(pd, qd, vd, fd, u_rl);
   }
 
-    // Controller --- start, reset, and stop----------------------------------------------------
+  //--- start, reset, and stop----------------------------------------------------
   void start();
   void stop() { isRunning = false; }
   void resetOffsetForce()
@@ -205,12 +170,10 @@ class ImpedanceController: public controller_interface::MultiInterfaceController
 
  
 
-  // Read data ----------------------------------------------------------------------------
 
 
  protected:
 
-  // Controller --------------------------------------------------------------------------------------------
   // handles to get robot states and sensor data.
   std::shared_ptr<franka_hw::FrankaStateHandle> state_handle_;
   std::shared_ptr<franka_hw::FrankaModelHandle> model_handle_;
@@ -260,40 +223,6 @@ class ImpedanceController: public controller_interface::MultiInterfaceController
   const double dtau_max_{1.0};
   // low pass filter param
   const double alpha_{0.97};  // reach 95% of target after 0.3s
-
-
-  // ROS interface -----------------------------------------------------------------------------------------------------------
-
-  ros::Subscriber sub_command_;
-  realtime_tools::RealtimeBuffer<std::vector<double>> command_buffer_;
-  // bool executeCommand(franka_common_msgs::JointPositionCommand::Request &req,
-  //                     franka_common_msgs::JointPositionCommand::Response
-  //                     &res);
-
-  void commandCB(const std_msgs::Float64MultiArrayConstPtr &msg)
-  {
-    if (msg->data.size() != 16)
-    {
-      ROS_ERROR_STREAM("Dimension of command ("
-                       << msg->data.size()
-                       << ") does not match desired_location(3) + desired_rotation(4)+desired_force(6)+u_rl(3) = " << 7
-                       << "! Not executing!");
-      return;
-    }
-    command_buffer_.writeFromNonRT(msg->data);
-  }
-
-
- private:
-  // ROS interface --------------------------------------------------------------------------------------------------------
-    // joint handles to send command
-  std::vector<hardware_interface::JointHandle> joint_handles_;
-
-    // publish rate
-  franka_hw::TriggerRate publish_rate_;
-
-    // publisher (end-effector state)
-  realtime_tools::RealtimePublisher<EndEffectorStateStamped> eef_task_publisher_;
 
 
 };
