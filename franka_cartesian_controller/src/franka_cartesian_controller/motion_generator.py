@@ -21,6 +21,9 @@ from franka_msgs.msg import FrankaState
 from franka_cartesian_controller.srv import MotionGeneratorCommand
 from std_srvs.srv import Trigger, TriggerRequest
 
+import actionlib
+from franka_gripper.msg import GraspAction, GraspGoal
+
 
 @dataclass
 class EndEffectorState:
@@ -78,6 +81,13 @@ class MotionGenerator:
         self.service_set_reference_joint = create_service(
             "/motion_generator/set_reference_joint", Trigger, persistent=False
         )
+
+        #gripper
+        self.gripper_client = actionlib.SimpleActionClient('/franka_gripper/grasp',GraspAction)
+        rospy.loginfo('waiting for the action server to start')
+        # print('waiting for the action server to start')
+        self.gripper_client.wait_for_server()
+        rospy.loginfo('i found a server.')
 
         # controller state
         self._controller_state = dict(
@@ -191,6 +201,27 @@ class MotionGenerator:
             return self.insert_by_admittance_request(**params)
         else:
             sys.exit("Motion type is not supported")
+
+    def grasp(self, width, speed=0.03):
+
+        goal = GraspGoal()
+        #goal.width = 0.058 (closing width), 0.2 (opening width) 
+        goal.width = width
+        goal.speed = speed
+        goal.force = 2
+        goal.epsilon.inner = 0.005
+        goal.epsilon.outer = 0.005
+
+        self.gripper_client.send_goal(goal)
+
+        wait = self.gripper_client.wait_for_result()
+
+        if not wait:
+            rospy.logerr("Action server not available!")
+            rospy.signal_shutdown("Action server not available!")
+        else:
+            return self.gripper_client.get_result()
+
 
     def move_to_pose_request(
         self,
