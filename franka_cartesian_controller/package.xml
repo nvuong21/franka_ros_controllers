@@ -23,13 +23,15 @@
   <build_depend>franka_hw</build_depend>
   <build_depend>message_generation</build_depend>
   <build_depend>geometry_msgs</build_depend>
-  
+
+
   <exec_depend>roscpp</exec_depend>
   <exec_depend>controller_interface</exec_depend>
   <exec_depend>hardware_interface</exec_depend>
   <exec_depend>franka_hw</exec_depend>
   <exec_depend>message_generation</exec_depend>
   <exec_depend>geometry_msgs</exec_depend>
+
 
   <export>
 	   <controller_interface plugin="${prefix}/controller_plugin.xml"/>

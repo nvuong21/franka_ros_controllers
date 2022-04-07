@@ -1,4 +1,4 @@
-#include <franka_cartesian_controller/impedance_controller.h>
+#include <franka_cartesian_controller/rl_acceleration_based_controller.h>
 #include <franka_cartesian_controller/pseudo_inversion.h>
 #include <pluginlib/class_list_macros.h>
 
@@ -7,7 +7,7 @@
 
 
   // controller: initialize (filers and offsets) ---------------------------------------
-void ImpedanceController::start()
+void RLAccelerationBasedController::start()
 {
   franka::RobotState robot_state = state_handle_->getRobotState();
   // reset state
@@ -52,7 +52,7 @@ void ImpedanceController::start()
 }
 
   // Controller: compute torque -------------------------------------------------------------------------
-Vector7d ImpedanceController::forward(const Vector3d& pd,
+Vector7d RLAccelerationBasedController::forward(const Vector3d& pd,
                                              const Quaterniond& qd,
                                              const Vector6d& vd,
                                              const Vector6d& fd, 
@@ -65,7 +65,7 @@ Vector7d ImpedanceController::forward(const Vector3d& pd,
   }
   else
   {
-    u_rl_ = u_rl  
+    u_rl_ = u_rl;  
     desired_.position = pd;
     desired_.quaternion = qd;
     desired_.euler_angles = qd.toRotationMatrix().eulerAngles(0, 1, 2);
@@ -100,7 +100,7 @@ Vector7d ImpedanceController::forward(const Vector3d& pd,
     // force P controler
     Vector6d u_force = Kf_ * desired_.force;
 
-    Eigen::MatrixXd jacobian_transpose_pinv;
+    Eigen::MatrixXd jacobian_pinv_;
     pseudoInverse(jacobian_, jacobian_pinv_, true);
     
     // ======================== TODO ==================================================
@@ -115,8 +115,8 @@ Vector7d ImpedanceController::forward(const Vector3d& pd,
 }
 
 
-  // Controller: update current dynamic info. 
-void ImpedanceController::updateState()
+// Controller: update current dynamic info. 
+RLAccelerationBasedController::EndEffectorState RLAccelerationBasedController::updateState()
 { 
   // Current Pose 
   franka::RobotState robot_state = state_handle_->getRobotState();

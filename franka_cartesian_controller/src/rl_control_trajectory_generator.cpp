@@ -1,7 +1,12 @@
-#include <franka_cartesian_controller/impedance_controller.h>
-#include <franka_cartesian_controller/pseudo_inversion.h>
+#include <franka_cartesian_controller/rl_acceleration_based_controller.h>
+#include <franka_cartesian_controller/rl_control_trajectory_generator.h>
 #include <pluginlib/class_list_macros.h>
+
+
  
+namespace franka_cartesian_controller
+{
+
 bool RLControlTrajectoryGenerator::init(hardware_interface::RobotHW* robot_hw,
                            ros::NodeHandle& root_nh,
                            ros::NodeHandle& controller_nh)
@@ -22,7 +27,7 @@ bool RLControlTrajectoryGenerator::init(hardware_interface::RobotHW* robot_hw,
   }
 
   // default controller gain
-  Vector6d kp, kd, kf;
+  std::vector<double> kp, kd, kf;
   if (!controller_nh.getParam("gain/kp", kp))
   {
     ROS_ERROR("Could not read kp");
@@ -132,18 +137,21 @@ bool RLControlTrajectoryGenerator::init(hardware_interface::RobotHW* robot_hw,
   // robot state publisher
   robot_state_publisher_.init(controller_nh, "robot_state", 1);
   // subscriber
-  sub_command_ = controller_nh.subscribe<std_msgs::Float64MultiArray>(
-      "policy_command", 1, &RLAccelerationBasedController::commandCB, this);
+  sub_command_ = controller_nh.subscribe<franka_cartesian_controller::RLPolicyCommand>(
+      "policy_command", 1, &RLControlTrajectoryGenerator::rlcommandCB, this);
 
 
   // initialize controller
+  Vector6d Kp = Vector6d::Map(kp.data());
+  Vector6d Kd = Vector6d::Map(kd.data());
+  Vector6d Kf = Vector6d::Map(kf.data());
   if (hasFtSensor)
   {
-    controller_ = std::make_shared<RLAccelerationBasedController>(state_handle_, model_handle_, ft_sensor_handle_, kp, kd, kf);
+    controller_ = std::make_shared<RLAccelerationBasedController>(state_handle_, model_handle_, ft_sensor_handle_, Kp, Kd, Kf);
   }
   else
   {
-    controller_ = std::make_shared<RLAccelerationBasedController>(state_handle_, model_handle_, kp, kd, kf);
+    controller_ = std::make_shared<RLAccelerationBasedController>(state_handle_, model_handle_, Kp, Kd, Kf);
   }
 
 
@@ -183,13 +191,15 @@ void RLControlTrajectoryGenerator::update(const ros::Time& time, const ros::Dura
 
   // Read policy command and forward the controller.
 
-  auto& command_msg = rl_policy_command_buffer_.readFromRT();
 
-  Vector7d tau_cmd = controller_.updateAndForward(command_msg.pd, 
-                                        command_msg.qd, 
-                                        command_msg.vd,
-                                        command_msg.fd, 
-                                        command_msg.u_rl);
+  franka_cartesian_controller::RLPolicyCommand command_msg = *(rl_policy_command_buffer_.readFromRT());
+  Vector3d pd = Vector3d::Map(command_msg.pd.data());
+  Quaterniond qd = Eigen::Map<Eigen::Quaterniond>(command_msg.qd.data());
+  Vector6d vd = Vector6d::Map(command_msg.vd.data());
+  Vector6d fd = Vector6d::Map(command_msg.fd.data());
+  Vector3d u_rl = Vector3d::Map(command_msg.u_rl.data());
+
+  Vector7d tau_cmd = controller_->updateAndForward(pd, qd, vd,fd, u_rl);
 
   // write to hardware
   for (size_t i = 0; i < 7; i++)
@@ -214,12 +224,11 @@ void RLControlTrajectoryGenerator::publish()
     msg.header.stamp = time_data_.readFromNonRT()->time;
     msg.uptime = time_data_.readFromRT()->uptime.toSec();
 
-    auto current_state = controller_.updateState();   
-    msg.position = current_state.position;
-    msg.quaternion = current_state.quaternion;
-    msg.euler_angles = current_state.euler_angles;
-    msg.velocity = current_state.velocity;
-    msg.force = current_state.force; 
+    controller_->getPositionFeedback(msg.position);
+    controller_->getOrientationFeedback(msg.quaternion);
+    controller_->getEulerAnglesFeedback(msg.euler_angles);
+    controller_->getVelocityFeedback(msg.velocity);
+    controller_->getForceFeedback(msg.force);
 
     robot_state_publisher_.unlockAndPublish();
  
@@ -227,13 +236,34 @@ void RLControlTrajectoryGenerator::publish()
 
 }
 
-
-void reset_controller(const std_msgs::Float64MultiArrayConstPtr &msg)
+void RLControlTrajectoryGenerator::rlcommandCB(const franka_cartesian_controller::RLPolicyCommandConstPtr &msg)
 {
-  start_recieveing = True;
+  rl_policy_command_buffer_.writeFromNonRT(*msg);
+
+  int discrete_time = msg->discrete_time;
   
+  if (discrete_time == 0)
+  {
+    pre_msg_stamp_ = ros::Time::now().toSec();
+    msg_recieved_time_stamp_ = ros::Time::now().toSec();
+    pre_discrete_time_stamp_ = 0;
+  }
+  else if ((discrete_time - pre_discrete_time_stamp_) !=1)
+  {
+    ROS_DEBUG("RLControlTrajectory_generator: Subscriber missed rl command.");
+  }
+  else {
+    msg_recieved_time_stamp_ = ros::Time::now().toSec();
+    if ((msg_recieved_time_stamp_ - pre_msg_stamp_) > 0.002)
+    {
+      ROS_DEBUG("RLControlTrajectory_generator: rl policy commmand is received with less than 500 Hz.");
+    }
+    pre_msg_stamp_ = ros::Time::now().toSec();
+    pre_discrete_time_stamp_ = msg->discrete_time;
+  }
 }
 
+}
 
-PLUGINLIB_EXPORT_CLASS(franka_cartesian_controller::RLAccelerationBasedController,
+PLUGINLIB_EXPORT_CLASS(franka_cartesian_controller::RLControlTrajectoryGenerator,
                        controller_interface::ControllerBase)

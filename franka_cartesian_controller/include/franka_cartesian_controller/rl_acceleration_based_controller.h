@@ -16,7 +16,7 @@
 // matrix to define
 //        which degree of freedom that perform motion control
 // output: joint torque
-class RLAccelerationBasedController: 
+class RLAccelerationBasedController 
 {
  public:
   // State of the end effector ------------------------------------------------
@@ -30,8 +30,6 @@ class RLAccelerationBasedController:
       velocity.setZero();
       force.setZero();
     }
-
-    EndEffectorState updateState();
 
     void setToCurrent(const franka::RobotState& robot_state)
     {
@@ -61,14 +59,13 @@ class RLAccelerationBasedController:
   };
 
   // Controller ---- constructor--------------------------------------------------------------
-  ImpedanceController(
+  RLAccelerationBasedController(
       std::shared_ptr<franka_hw::FrankaStateHandle> state_handle,
       std::shared_ptr<franka_hw::FrankaModelHandle> model_handle, 
       Vector6d kp, Vector6d kd, Vector6d kf)
   {
     state_handle_ = state_handle;
     model_handle_ = model_handle;
-    ft_sensor_handle_ = ft_sensor_handle;
     // set gain
     Kp_ = kp.asDiagonal();
     Kd_ = kd.asDiagonal();
@@ -81,9 +78,6 @@ class RLAccelerationBasedController:
     current_ = EndEffectorState();
 
     f_offset_.setZero();
-    pc_.setZero();
-    qc_.setIdentity();
-
     dq_filter_.setZero();
     jacobian_.setZero();
     // inertia_ee_.setZero();
@@ -96,20 +90,20 @@ class RLAccelerationBasedController:
     f_offset_rs_.setZero();
   }
 
-  ImpedanceController(
+  RLAccelerationBasedController(
       std::shared_ptr<franka_hw::FrankaStateHandle> state_handle,
       std::shared_ptr<franka_hw::FrankaModelHandle> model_handle, 
       std::shared_ptr<hardware_interface::ForceTorqueSensorHandle> ft_sensor_handle,
       Vector6d kp, Vector6d kd, Vector6d kf)
-      : OperationalSpaceController(state_handle, model_handle, kp, kd, kf)
+      : RLAccelerationBasedController(state_handle, model_handle, kp, kd, kf)
   {
     ft_sensor_handle_ = ft_sensor_handle;
     useForceTorqueSensor = true;
   }
 
-  ~ImpedanceController() {}
+  ~RLAccelerationBasedController() {}
 
-    // Controller --- compute joint torque output from input
+  // Controller --- compute joint torque output from input
   Vector7d forward(const Vector3d& pd, const Quaterniond& qd,
                    const Vector6d& vd = Vector6d::Zero(),
                    const Vector6d& fd = Vector6d::Zero(),
@@ -169,8 +163,48 @@ class RLAccelerationBasedController:
   }
 
  
+  EndEffectorState updateState();
+
+  Vector3d getPositionFeedback() { return current_.position; }
+  void getPositionFeedback(std::vector<double>& out)
+  {
+    eigen_utils::mapEigenToStdVector<Vector3d>(out, current_.position);
+  }
+
+  Quaterniond getOrientationFeedback() { return current_.quaternion; }
+  void getOrientationFeedback(std::vector<double>& out)
+  {
+    std::vector<double> qvec;
+    qvec.push_back(current_.quaternion.w());
+    qvec.push_back(current_.quaternion.x());
+    qvec.push_back(current_.quaternion.y());
+    qvec.push_back(current_.quaternion.z());
+    out = qvec;
+  }
+  void getEulerAnglesFeedback(std::vector<double>& out)
+  {
+    eigen_utils::mapEigenToStdVector<Vector3d>(out, current_.euler_angles);
+  }
+
+  Vector6d getVelocityFeedback() { return current_.velocity; }
+  void getVelocityFeedback(std::vector<double>& out)
+  {
+    eigen_utils::mapEigenToStdVector<Vector6d>(out, current_.velocity);
+  }
 
 
+  Vector6d getForceFeedback() { return current_.force - f_offset_; }
+  void getForceFeedback(std::vector<double>& out)
+  {
+    eigen_utils::mapEigenToStdVector<Vector6d>(out, current_.force - f_offset_);
+  }
+  Vector6d getInternalForceMeasure()
+  {
+    if (useForceTorqueSensor)
+      return f_rs_ - f_offset_rs_;
+    else
+      return getForceFeedback();
+  }
 
  protected:
 
@@ -217,7 +251,7 @@ class RLAccelerationBasedController:
 
   // controller state
   bool isRunning;
-
+  bool useForceTorqueSensor;
   // -- CONSTANT
   // max dtau
   const double dtau_max_{1.0};

@@ -14,4 +14,21 @@
       Motion generator
     </description>
   </class>
+
+  <class name="RLAccelerationBasedController" 
+        type="OSCRosController" 
+        base_class_type="controller_interface::ControllerBase">
+    <description>
+      RL acceleration based controller
+    </description>
+  </class>
+
+  <class name="franka_cartesian_controller/RLControlTrajectoryGenerator" 
+        type="franka_cartesian_controller::RLControlTrajectoryGenerator" 
+        base_class_type="controller_interface::ControllerBase">
+    <description>
+      RL control trajectory generator
+    </description>
+  </class>
+
 </library>

@@ -29,6 +29,8 @@ add_message_files(
   OSCControllerState.msg
   EndEffectorState.msg
   EndEffectorStateStamped.msg
+  RobotState.msg
+  RLPolicyCommand.msg
 )
 
 # service
@@ -56,7 +58,8 @@ add_library(franka_cartesian_controller
   src/motion_primitives.cpp
   src/ros_motion_generator.cpp
   src/trajectory_generator.cpp
-  src/impedance_controller.cpp
+  src/rl_acceleration_based_controller.cpp
+  src/rl_control_trajectory_generator.cpp
   include/franka_cartesian_controller/pseudo_inversion.h
   include/franka_cartesian_controller/franka_hw_ft.h
   include/franka_cartesian_controller/utils.h

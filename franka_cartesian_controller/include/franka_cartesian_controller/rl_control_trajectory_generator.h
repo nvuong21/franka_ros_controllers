@@ -1,3 +1,4 @@
+#pragma once
 
 #include <controller_interface/multi_interface_controller.h>
 #include <franka_cartesian_controller/rl_acceleration_based_controller.h>
@@ -13,10 +14,12 @@
 #include <realtime_tools/realtime_publisher.h>
 #include <ros/time.h>
 #include <std_srvs/Trigger.h>
+#include <std_msgs/Float64MultiArray.h>
+#include <franka_cartesian_controller/RobotState.h>
+#include <franka_cartesian_controller/RLPolicyCommand.h>
 
-
-
-
+namespace franka_cartesian_controller
+{
 // Trajectory Generator:
 // 
 //
@@ -41,31 +44,24 @@ class RLControlTrajectoryGenerator: public controller_interface::MultiInterfaceC
  protected:
 
   ros::Subscriber sub_command_;
-  realtime_tools::RealtimeBuffer<std::vector<double>> rl_policy_command_buffer_;
+  realtime_tools::RealtimeBuffer<franka_cartesian_controller::RLPolicyCommand> rl_policy_command_buffer_;
 
-  void commandCB(const std_msgs::Float64MultiArrayConstPtr &msg)
-  {
-    // if (msg->data.size() != 16)
-    // {
-    //   ROS_ERROR_STREAM("Dimension of command ("
-    //                    << msg->data.size()
-    //                    << ") does not match desired_location(3) + desired_rotation(4)+desired_force(6)+u_rl(3) = " << 7
-    //                    << "! Not executing!");
-    //   return;
-    // }
-    rl_policy_command_buffer_.writeFromNonRT(msg->data);
-    
-    if (recieve_time.uptime - previous_receive_time>0.002):
-    {
-      ROS_DEBUG("RLControlTrajectory_generator: control frequency is less than 500 Hz.");
-    }
-  }
 
-  void reset_controller(const std_msgs::Float64MultiArrayConstPtr &msg);
+  void rlcommandCB(const franka_cartesian_controller::RLPolicyCommandConstPtr &msg);
+
+  double msg_recieved_time_stamp_;
+  double pre_msg_stamp_;
+  int pre_discrete_time_stamp_;
 
  private:
 
+  // joint handles to send command
+  std::shared_ptr<franka_hw::FrankaStateHandle> state_handle_;
+  std::shared_ptr<franka_hw::FrankaModelHandle> model_handle_;
   std::vector<hardware_interface::JointHandle> joint_handles_;
+  // force torque sensor handle
+  std::shared_ptr<hardware_interface::ForceTorqueSensorHandle>
+      ft_sensor_handle_;
 
   franka_hw::TriggerRate publish_rate_;
 
@@ -73,15 +69,23 @@ class RLControlTrajectoryGenerator: public controller_interface::MultiInterfaceC
 
   std::shared_ptr<RLAccelerationBasedController> controller_;
 
-  // To create Robot state message. 
-  Vector3d position;
-  Quaterniond quaternion;
-  Vector3d euler_angles;  // yaw, pitch, roll euler angles
-  Vector6d velocity;
-  Vector6d force;
 
-  TimeData recieve_time;
-  float64 previous_receive_time;
-  bool start_recieveing = False;
+  // 
+  struct TimeData
+  {
+    TimeData() : time(0.0), period(0.0), uptime(0.0) {}
+
+    ros::Time time;        ///< Time of last update cycle
+    ros::Duration period;  ///< Period of last update cycle
+    ros::Time uptime;      ///< Controller uptime. Set to zero at every restart.
+  };
+
+
+  realtime_tools::RealtimeBuffer<TimeData> time_data_;
+  TimeData old_time_data_;
+  
+  void publish();
+
 
 };
+}

@@ -1,0 +1,26 @@
+<?xml version="1.0"?>
+<launch>
+  <!-- franka_control and franka_controller -->
+  <arg name="robot_ip" default="192.168.1.2" />
+  <arg name="load_gripper" default="false" />
+  <arg name="debug" default="true" />
+
+  <!-- use modified franka_control.launch -->
+  <include file="$(find franka_cartesian_controller)/launch/franka_control.launch">
+    <arg name="robot_ip" value="$(arg robot_ip)" />
+    <arg name="load_gripper" value="$(arg load_gripper)" />
+  </include>
+  <!-- override franka_control_node parameters -->
+  <rosparam command="load" ns="franka_control" file="$(find franka_cartesian_controller)/config/franka_control_node.yaml" />
+  <!-- netft control node -->
+  <!-- <node name="netft_ros_driver" pkg="netft_control" type="netft_ros_driver" output="screen">
+    <rosparam command="load" file="$(find franka_cartesian_controller)/config/netft_node.yaml" />
+  </node> -->
+  <!-- load trajectory_generator -->
+  <rosparam command="load" file="$(find franka_cartesian_controller)/config/rl_acceleration_based_control.yaml" />
+  <node name="controller_spawner" pkg="controller_manager" type="spawner" respawn="false" output="screen" args="rl_control_trajectory_generator" />
+
+  <!-- change verbosity level -->
+  <node pkg="rosservice" type="rosservice" name="set_log_level" args="call --wait /franka_control/set_logger_level 'ros.franka_cartesian_controller' 'debug'" if="$(arg debug)" />
+
+</launch>
