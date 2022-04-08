@@ -18,7 +18,7 @@
   </node> -->
   <!-- load trajectory_generator -->
   <rosparam command="load" file="$(find franka_cartesian_controller)/config/rl_acceleration_based_control.yaml" />
-  <node name="controller_spawner" pkg="controller_manager" type="spawner" respawn="false" output="screen" args="rl_control_trajectory_generator" />
+  <node name="controller_spawner" pkg="controller_manager" type="spawner" respawn="false" output="screen" args="rl_control_trajectory_generator"/>
 
   <!-- change verbosity level -->
   <node pkg="rosservice" type="rosservice" name="set_log_level" args="call --wait /franka_control/set_logger_level 'ros.franka_cartesian_controller' 'debug'" if="$(arg debug)" />

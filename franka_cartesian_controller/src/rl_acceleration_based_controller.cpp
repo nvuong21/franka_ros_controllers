@@ -86,6 +86,7 @@ Vector7d RLAccelerationBasedController::forward(const Vector3d& pd,
 
     // position error
     error_.head(3) = desired_.position - current_.position;
+    error_(2)=0;
     // orientation error
     error_.tail(3) = transformation::quaternionDifference(current_.quaternion,
                                                           desired_.quaternion);
@@ -98,7 +99,7 @@ Vector7d RLAccelerationBasedController::forward(const Vector3d& pd,
                       Kd_.bottomRightCorner(3, 3) * error_dot_.tail(3);
 
     // force P controler
-    Vector6d u_force = Kf_ * desired_.force;
+    Vector6d u_force = Kf_ * (desired_.force-current_.force);
 
     Eigen::MatrixXd jacobian_pinv_;
     pseudoInverse(jacobian_, jacobian_pinv_, true);
@@ -106,7 +107,7 @@ Vector7d RLAccelerationBasedController::forward(const Vector3d& pd,
     // ======================== TODO ==================================================
     // ============== (1) dot_J*dot_q; (2) Null space ================================
     tau_cmd = mass_matrix_ * (jacobian_pinv_.leftCols(3) * (a_pos + u_rl_) + 
-              jacobian_pinv_.rightCols(3) * a_rot ) + coriolis_;
+              jacobian_pinv_.rightCols(3) * a_rot ) + mass_matrix_*jacobian_pinv_*u_force + coriolis_;
 
     // saturate torque
     saturateTorqueRate(tau_cmd, prev_tau_cmd_, dtau_max_);
@@ -136,6 +137,9 @@ RLAccelerationBasedController::EndEffectorState RLAccelerationBasedController::u
     }
   }
 
+  Vector7d dq(Vector7d::Map(robot_state.dq.data()));
+  dq_filter_ = (1 - alpha_) * dq_filter_ + alpha_ * dq;
+
   // Current wrench (filtered)
   Vector6d force;
   if (useForceTorqueSensor)
@@ -159,10 +163,7 @@ RLAccelerationBasedController::EndEffectorState RLAccelerationBasedController::u
   std::array<double, 42> jacobian_array = model_handle_->getZeroJacobian(franka::Frame::kEndEffector);
   jacobian_ = Eigen::Matrix<double, 6, 7>::Map(jacobian_array.data());
 
-  
   // Current velocity (computed from dq via Jacobian; dq is filtered.)
-  Vector7d dq(Vector7d::Map(robot_state.dq.data()));
-  dq_filter_ = (1 - alpha_) * dq_filter_ + alpha_ * dq;
   current_.velocity = jacobian_ * dq_filter_;
 
   std::array<double, 7> coriolis_array = model_handle_->getCoriolis();

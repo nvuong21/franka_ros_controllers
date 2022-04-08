@@ -112,26 +112,26 @@ bool RLControlTrajectoryGenerator::init(hardware_interface::RobotHW* robot_hw,
   // force torque sensor interface
   bool hasFtSensor = false;
   // get force torque sensor name
-  std::string ft_sensor_name = "raw";
-  if (!root_nh.getParam("/franka_control/force_torque_sensor/topic",
-                        ft_sensor_name))
-  {
-    ROS_INFO_STREAM(
-        "Can't find ft sensor name, setting to default: " << ft_sensor_name);
-  }
-  auto* ft_sensor_interface =
-      robot_hw->get<hardware_interface::ForceTorqueSensorInterface>();
-  try
-  {
-    ft_sensor_handle_ =
-        std::make_shared<hardware_interface::ForceTorqueSensorHandle>(
-            ft_sensor_interface->getHandle(ft_sensor_name));
-    hasFtSensor = true;
-  }
-  catch (hardware_interface::HardwareInterfaceException& ex)
-  {
-    ROS_WARN_STREAM("Exception getting model handle: " << ex.what());
-  }
+  // std::string ft_sensor_name = "raw";
+  // if (!root_nh.getParam("/franka_control/force_torque_sensor/topic",
+  //                       ft_sensor_name))
+  // {
+  //   ROS_INFO_STREAM(
+  //       "Can't find ft sensor name, setting to default: " << ft_sensor_name);
+  // }
+  // auto* ft_sensor_interface =
+  //     robot_hw->get<hardware_interface::ForceTorqueSensorInterface>();
+  // try
+  // {
+  //   ft_sensor_handle_ =
+  //       std::make_shared<hardware_interface::ForceTorqueSensorHandle>(
+  //           ft_sensor_interface->getHandle(ft_sensor_name));
+  //   hasFtSensor = true;
+  // }
+  // catch (hardware_interface::HardwareInterfaceException& ex)
+  // {
+  //   ROS_WARN_STREAM("Exception getting model handle: " << ex.what());
+  // }
 
 
   // robot state publisher
@@ -172,6 +172,18 @@ void RLControlTrajectoryGenerator::starting(const ros::Time& time)
   time_data_.initRT(time_data);
   // initialize controller
   controller_->start();
+  controller_->updateState();
+
+  RLPolicyCommand cmd;
+  controller_->getPositionFeedback(cmd.pd);
+  controller_->getOrientationFeedback(cmd.qd);
+  cmd.fd.resize(6);
+  std::fill(cmd.fd.begin(), cmd.fd.end(), 0);
+  cmd.vd.resize(6);
+  std::fill(cmd.vd.begin(), cmd.vd.end(), 0);
+  cmd.u_rl.resize(3);
+  std::fill(cmd.u_rl.begin(), cmd.u_rl.end(), 0);
+  rl_policy_command_buffer_.writeFromNonRT(cmd);
 }
 
 
@@ -194,11 +206,14 @@ void RLControlTrajectoryGenerator::update(const ros::Time& time, const ros::Dura
 
   franka_cartesian_controller::RLPolicyCommand command_msg = *(rl_policy_command_buffer_.readFromRT());
   Vector3d pd = Vector3d::Map(command_msg.pd.data());
-  Quaterniond qd = Eigen::Map<Eigen::Quaterniond>(command_msg.qd.data());
+  Quaterniond qd;
+  qd.w() = command_msg.qd[0];
+  qd.x() = command_msg.qd[1];
+  qd.y() = command_msg.qd[2];
+  qd.z() = command_msg.qd[3];
   Vector6d vd = Vector6d::Map(command_msg.vd.data());
   Vector6d fd = Vector6d::Map(command_msg.fd.data());
   Vector3d u_rl = Vector3d::Map(command_msg.u_rl.data());
-
   Vector7d tau_cmd = controller_->updateAndForward(pd, qd, vd,fd, u_rl);
 
   // write to hardware
