@@ -279,6 +279,62 @@ class MotionGenerator:
         rospy.logdebug("Received MoveToPose motion response")
         return response.success, response.exec_time
 
+    def move_to_pose_accurate_request(
+        self,
+        target_pos: Union[Tuple, List] = None,
+        target_quat: Union[Tuple, List] = None,
+        linear_speed: float = common.POSE_LINEAR_SPEED,
+        rotation_speed: float = common.POSE_ROTATION_SPEED,
+        max_duration: float = common.POSE_MAX_DURATION,
+        task_frame_pos: Union[Tuple, List] = common.BASE_POSITION,
+        task_frame_quat: Union[Tuple, List] = common.BASE_QUATERNION,
+    ) -> Tuple[bool, float]:
+        """Send request to move from current position to a target position and/or target orientation
+
+        Args:
+            target_pos (Union[Tuple, List], optional): target position defined in a the task frame
+            target_quat (Union[Tuple, List], optional): target orientation defined in a the task frame
+            linear_speed (float, optional): [description]. Defaults to common.POSE_LINEAR_SPEED.
+                maximum translational speed (in m/s)
+
+            rotation_speed (float, optional): [description]. Defaults to common.POSE_ROTATION_SPEED.
+                maximum rotational speed (in m/s)
+
+            max_duration (float, optional): [description]. Defaults to common.POSE_MAX_DURATION.
+                maximum moving duration
+
+            task_frame_pos (Union[Tuple, List], optional): [description]. Defaults to common.BASE_POSITION.
+                position of the task frame (default to base frame)
+
+            task_frame_quat (Union[Tuple, List], optional): [description]. Defaults to common.BASE_QUATERNION.
+                orientation of the task frame (default to base frame)
+
+        Returns:
+            Tuple[bool, float]: [description]
+        """
+        rospy.logdebug("Sending MoveToPose motion request")
+        # TODO this only true if task_frame_pos and task_frame_quat is set as default
+        if target_pos is None:
+            target_pos = self.eef_pos.copy()
+        if target_quat is None:
+            target_quat = self.eef_quat.copy()
+        param = MoveToPoseParam(
+            target_pos,
+            target_quat,
+            linear_speed,
+            rotation_speed,
+            max_duration,
+            task_frame_pos,
+            task_frame_quat,
+        )
+
+        request = MotionPrimitive()
+        request.type = MotionPrimitive.MOVE_TO_POSE_ACCURATE
+        request.params = param
+        response = self.service_run_motion_primitive(request)
+        rospy.logdebug("Received MoveToPose motion response")
+        return response.success, response.exec_tim
+
     def move_to_contact_request(
         self,
         direction: Union[Tuple, List],

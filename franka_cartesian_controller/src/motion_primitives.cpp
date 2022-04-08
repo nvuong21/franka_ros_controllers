@@ -23,8 +23,13 @@ Vector7d MoveToPose::step(double timestep)
   {
     status_ = MotionPrimitiveStatus::FAIL;
   }
-  else if (is_trajectory_end_ && position_error.norm() < kPositionFinished &&
-           orientation_error.norm() < kOrientationFinished)
+  // else if (is_trajectory_end_ && position_error.norm() < kPositionFinished &&
+  //          orientation_error.norm() < kOrientationFinished)
+  // {
+  //   status_ = MotionPrimitiveStatus::SUCCESS;
+  // }
+  // ignore position error
+  else if (is_trajectory_end_)
   {
     status_ = MotionPrimitiveStatus::SUCCESS;
   }
@@ -116,11 +121,11 @@ Vector7d MoveToPoseAccurate::step(double timestep)
   {
     status_ = MotionPrimitiveStatus::FAIL;
   }
-  // else if (is_trajectory_end_ && position_error.norm() < kPositionFinished &&
-  //          orientation_error.norm() < kOrientationFinished)
-  // {
-  //   status_ = MotionPrimitiveStatus::SUCCESS;
-  // }
+  else if (is_trajectory_end_ && position_error.norm() < kPositionFinished &&
+           orientation_error.norm() < kOrientationFinished)
+  {
+    status_ = MotionPrimitiveStatus::SUCCESS;
+  }
   // else
   // {
   //   status_ = MotionPrimitiveStatus::EXECUTING;

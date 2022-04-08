@@ -429,6 +429,35 @@ bool MotionGenerator::runMotionPrimitive(RunMotionPrimitiveRequest& req,
     double rotation_speed = specific_params[Param::POSE_ROTATION_SPEED];
     double max_duration = specific_params[Param::POSE_MAX_DURATION];
     // init motion primitive
+    // motion_primitive::MoveToPoseAccurate motion(controller_, kp, damping_ratio);
+    motion_primitive::MoveToPose motion(controller_, kp, damping_ratio);
+    motion.setParam(target_pos_task, target_quat_task, linear_speed,
+                    rotation_speed, max_duration, task_frame_pos,
+                    task_frame_quat);
+    // motion_ptr = std::make_shared<motion_primitive::MoveToPoseAccurate>(motion);
+    motion_ptr = std::make_shared<motion_primitive::MoveToPose>(motion);
+  }
+  break;
+  case MotionPrimitive::MOVE_TO_POSE_ACCURATE:
+  {
+    ROS_DEBUG_STREAM(
+        "MotionGenerator: receive runMotionPrimitive request of type "
+        "MoveToPose");
+    Vector3d target_pos_task;
+    target_pos_task << specific_params[Param::POSE_GOAL_POSITION_X],
+        specific_params[Param::POSE_GOAL_POSITION_Y],
+        specific_params[Param::POSE_GOAL_POSITION_Z];
+
+    Quaterniond target_quat_task(
+        specific_params[Param::POSE_GOAL_QUATERNION_W],
+        specific_params[Param::POSE_GOAL_QUATERNION_X],
+        specific_params[Param::POSE_GOAL_QUATERNION_Y],
+        specific_params[Param::POSE_GOAL_QUATERNION_Z]);
+
+    double linear_speed = specific_params[Param::POSE_LINEAR_SPEED];
+    double rotation_speed = specific_params[Param::POSE_ROTATION_SPEED];
+    double max_duration = specific_params[Param::POSE_MAX_DURATION];
+    // init motion primitive
     motion_primitive::MoveToPoseAccurate motion(controller_, kp, damping_ratio);
     // motion_primitive::MoveToPose motion(controller_, kp, damping_ratio);
     motion.setParam(target_pos_task, target_quat_task, linear_speed,
