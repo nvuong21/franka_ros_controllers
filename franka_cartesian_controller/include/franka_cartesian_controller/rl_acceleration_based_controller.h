@@ -9,6 +9,7 @@
 #include <hardware_interface/force_torque_sensor_interface.h>
 
 
+
 // rl acceleration-based controller:
 // 
 //
@@ -29,6 +30,10 @@ class RLAccelerationBasedController
       euler_angles.setZero();
       velocity.setZero();
       force.setZero();
+      q_record.setZero();
+      dq_record.setZero();
+      dq_raw_record.setZero();
+      force_raw_record.setZero();
     }
 
     void setToCurrent(const franka::RobotState& robot_state)
@@ -40,6 +45,13 @@ class RLAccelerationBasedController
       velocity.setZero();
       Vector6d fK = Vector6d::Map(robot_state.K_F_ext_hat_K.data());
       force = transformation::transformSpatial(fK, quaternion);
+
+      //
+
+      dq_raw_record = Vector7d::Map(robot_state.dq.data());
+      dq_record = dq_raw_record;
+      q_record = Vector7d::Map(robot_state.q.data());
+      force_raw_record = transformation::transformSpatial(fK, quaternion);
       // force = fK;
     }
     void setToCurrent(const franka::RobotState& robot_state, const Vector6d& f)
@@ -50,12 +62,22 @@ class RLAccelerationBasedController
       euler_angles = Tee.linear().eulerAngles(0, 1, 2);
       velocity.setZero();
       force = f;
+      //
+      dq_raw_record = Vector7d::Map(robot_state.dq.data());
+      dq_record = dq_raw_record;
+      q_record = Vector7d::Map(robot_state.q.data());
+      force_raw_record =f;
     }
+
     Vector3d position;
     Quaterniond quaternion;
     Vector3d euler_angles;  // yaw, pitch, roll euler angles
     Vector6d velocity;
     Vector6d force;
+    Vector7d q_record;
+    Vector7d dq_record;
+    Vector7d dq_raw_record;
+    Vector6d force_raw_record;
   };
 
   // Controller ---- constructor--------------------------------------------------------------
@@ -155,7 +177,7 @@ class RLAccelerationBasedController
   }
 
 
-  // Set parameters ----------------------------------------------------------------------
+  // ----------- Set parameters ----------------------------------------------------------------------
   void setGain(const Vector6d& kp, const Vector6d& kd, const Vector6d& kf) 
   { Kp_ = kp.asDiagonal(); 
     Kd_ = kd.asDiagonal();
@@ -164,6 +186,9 @@ class RLAccelerationBasedController
 
  
   EndEffectorState updateState();
+
+
+  // ---------------- Get trajectory info -----------------------------------------------------
 
   Vector3d getPositionFeedback() { return current_.position; }
   void getPositionFeedback(std::vector<double>& out)
@@ -205,6 +230,45 @@ class RLAccelerationBasedController
     else
       return getForceFeedback();
   }
+
+
+
+  Vector7d getJointPositionFeedback() { return current_.q_record; }
+  void getJointPositionFeedback(std::vector<double>& out)
+  {
+    eigen_utils::mapEigenToStdVector<Vector7d>(out, current_.q_record);
+  }
+
+
+  Vector7d getJointVelocityRawFeedback() { return current_.dq_raw_record; }
+  void getJointVelocityRawFeedback(std::vector<double>& out)
+  {
+    eigen_utils::mapEigenToStdVector<Vector7d>(out, current_.dq_raw_record);
+  }
+
+
+
+  Vector7d getJointVelocityFeedback() { return current_.dq_record; }
+  void getJointVelocityFeedback(std::vector<double>& out)
+  {
+    eigen_utils::mapEigenToStdVector<Vector7d>(out, current_.dq_record);
+  }
+
+
+  Vector6d getForceRawFeedback() { return current_.force_raw_record; }
+  void getForceRawFeedback(std::vector<double>& out)
+  {
+    eigen_utils::mapEigenToStdVector<Vector6d>(out, current_.force_raw_record);
+  }
+
+
+
+  void getCurrentTorqueCommand(std::vector<double>& out)
+  { franka::RobotState robot_state = state_handle_->getRobotState();
+    Vector7d tau_cmd_ = Vector7d::Map(robot_state.tau_J_d.data());
+    eigen_utils::mapEigenToStdVector<Vector7d>(out, tau_cmd_);
+  }
+
 
  protected:
 

@@ -17,6 +17,7 @@
 #include <std_msgs/Float64MultiArray.h>
 #include <franka_cartesian_controller/RobotState.h>
 #include <franka_cartesian_controller/RLPolicyCommand.h>
+#include <franka_cartesian_controller/TrajectoryData.h>
 
 namespace franka_cartesian_controller
 {
@@ -66,6 +67,7 @@ class RLControlTrajectoryGenerator: public controller_interface::MultiInterfaceC
   franka_hw::TriggerRate publish_rate_;
 
   realtime_tools::RealtimePublisher<RobotState> robot_state_publisher_;
+  realtime_tools::RealtimePublisher<TrajectoryData> trajectory_publisher_;
 
   std::shared_ptr<RLAccelerationBasedController> controller_;
 

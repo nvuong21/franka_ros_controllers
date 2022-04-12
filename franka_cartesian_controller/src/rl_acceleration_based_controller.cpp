@@ -137,14 +137,21 @@ RLAccelerationBasedController::EndEffectorState RLAccelerationBasedController::u
     }
   }
 
+  current_.q_record = Vector7d::Map(robot_state.q.data());
   Vector7d dq(Vector7d::Map(robot_state.dq.data()));
   dq_filter_ = (1 - alpha_) * dq_filter_ + alpha_ * dq;
+
+  current_.dq_record = dq_filter_;
+  current_.dq_raw_record = dq;
+  
+  
 
   // Current wrench (filtered)
   Vector6d force;
   if (useForceTorqueSensor)
   {
     force = transformation::transformSpatial(readFtSensor(), current_.quaternion);
+    current_.force_raw_record = force;
     // ROS_DEBUG_STREAM_THROTTLE(1., "force "<<std::endl << force);
     Vector6d fK(Vector6d::Map(robot_state.K_F_ext_hat_K.data()));
     Vector6d current_force_rs = transformation::transformSpatial(fK, current_.quaternion);
@@ -155,8 +162,9 @@ RLAccelerationBasedController::EndEffectorState RLAccelerationBasedController::u
   {
     Vector6d fK = Vector6d::Map(robot_state.K_F_ext_hat_K.data());
     force = transformation::transformSpatial(fK, current_.quaternion);
+    current_.force_raw_record = force;
   }
-
+  
   current_.force = (1 - alpha_) * current_.force + alpha_ * force;
 
   // Current Jacobian (dx = J dq)

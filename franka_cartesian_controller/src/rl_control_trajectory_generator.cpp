@@ -136,6 +136,7 @@ bool RLControlTrajectoryGenerator::init(hardware_interface::RobotHW* robot_hw,
 
   // robot state publisher
   robot_state_publisher_.init(controller_nh, "robot_state", 1);
+  trajectory_publisher_.init(controller_nh, "trajectory_data", 1);
   // subscriber
   sub_command_ = controller_nh.subscribe<franka_cartesian_controller::RLPolicyCommand>(
       "policy_command", 1, &RLControlTrajectoryGenerator::rlcommandCB, this);
@@ -247,6 +248,26 @@ void RLControlTrajectoryGenerator::publish()
 
     robot_state_publisher_.unlockAndPublish();
  
+  }
+
+  if (trajectory_publisher_.trylock())
+  {
+    auto& traj_msg = trajectory_publisher_.msg_;
+    traj_msg.header.stamp = time_data_.readFromNonRT()->time;
+    traj_msg.uptime = time_data_.readFromRT()->uptime.toSec();
+
+    controller_->getPositionFeedback(traj_msg.position);
+    controller_->getOrientationFeedback(traj_msg.quaternion);
+    controller_->getEulerAnglesFeedback(traj_msg.euler_angles);
+    controller_->getVelocityFeedback(traj_msg.velocity);
+    controller_->getForceFeedback(traj_msg.force);
+    controller_->getJointPositionFeedback(traj_msg.q);
+    controller_->getJointVelocityRawFeedback(traj_msg.dq_raw);
+    controller_->getJointVelocityFeedback(traj_msg.dq);
+    controller_->getForceRawFeedback(traj_msg.force_raw);
+    controller_->getCurrentTorqueCommand(traj_msg.torque);
+
+    trajectory_publisher_.unlockAndPublish();    
   }
 
 }

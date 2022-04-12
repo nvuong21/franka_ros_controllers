@@ -31,6 +31,7 @@ add_message_files(
   EndEffectorStateStamped.msg
   RobotState.msg
   RLPolicyCommand.msg
+  TrajectoryData.msg
 )
 
 # service
