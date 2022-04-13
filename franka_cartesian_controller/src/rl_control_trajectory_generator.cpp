@@ -112,26 +112,26 @@ bool RLControlTrajectoryGenerator::init(hardware_interface::RobotHW* robot_hw,
   // force torque sensor interface
   bool hasFtSensor = false;
   // get force torque sensor name
-  // std::string ft_sensor_name = "raw";
-  // if (!root_nh.getParam("/franka_control/force_torque_sensor/topic",
-  //                       ft_sensor_name))
-  // {
-  //   ROS_INFO_STREAM(
-  //       "Can't find ft sensor name, setting to default: " << ft_sensor_name);
-  // }
-  // auto* ft_sensor_interface =
-  //     robot_hw->get<hardware_interface::ForceTorqueSensorInterface>();
-  // try
-  // {
-  //   ft_sensor_handle_ =
-  //       std::make_shared<hardware_interface::ForceTorqueSensorHandle>(
-  //           ft_sensor_interface->getHandle(ft_sensor_name));
-  //   hasFtSensor = true;
-  // }
-  // catch (hardware_interface::HardwareInterfaceException& ex)
-  // {
-  //   ROS_WARN_STREAM("Exception getting model handle: " << ex.what());
-  // }
+  std::string ft_sensor_name = "raw";
+  if (!root_nh.getParam("/franka_control/force_torque_sensor/topic",
+                        ft_sensor_name))
+  {
+    ROS_INFO_STREAM(
+        "Can't find ft sensor name, setting to default: " << ft_sensor_name);
+  }
+  auto* ft_sensor_interface =
+      robot_hw->get<hardware_interface::ForceTorqueSensorInterface>();
+  try
+  {
+    ft_sensor_handle_ =
+        std::make_shared<hardware_interface::ForceTorqueSensorHandle>(
+            ft_sensor_interface->getHandle(ft_sensor_name));
+    hasFtSensor = true;
+  }
+  catch (hardware_interface::HardwareInterfaceException& ex)
+  {
+    ROS_WARN_STREAM("Exception getting model handle: " << ex.what());
+  }
 
 
   // robot state publisher
@@ -265,8 +265,11 @@ void RLControlTrajectoryGenerator::publish()
     controller_->getJointVelocityRawFeedback(traj_msg.dq_raw);
     controller_->getJointVelocityFeedback(traj_msg.dq);
     controller_->getForceRawFeedback(traj_msg.force_raw);
-    controller_->getCurrentTorqueCommand(traj_msg.torque);
-
+    controller_->getCurrentTorqueCommand(traj_msg.torque_command);
+    controller_->getCurrentTorqueSensor(traj_msg.torque_sensor);
+    controller_->getUForce(traj_msg.u_force);
+    controller_->getaPos(traj_msg.a_pos);
+    controller_->getaRot(traj_msg.a_rot);
     trajectory_publisher_.unlockAndPublish();    
   }
 

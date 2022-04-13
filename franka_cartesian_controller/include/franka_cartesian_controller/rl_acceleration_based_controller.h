@@ -270,6 +270,28 @@ class RLAccelerationBasedController
   }
 
 
+  void getCurrentTorqueSensor(std::vector<double>& out)
+  { franka::RobotState robot_state = state_handle_->getRobotState();
+    Vector7d tau_sensor_ = Vector7d::Map(robot_state.tau_J.data());
+    eigen_utils::mapEigenToStdVector<Vector7d>(out, tau_sensor_);
+  }
+
+  void getUForce(std::vector<double>& out)
+  { 
+    eigen_utils::mapEigenToStdVector<Vector6d>(out, u_force_);
+  }
+
+  void getaPos(std::vector<double>& out)
+  { 
+    eigen_utils::mapEigenToStdVector<Vector3d>(out, a_pos_);
+  }
+  void getaRot(std::vector<double>& out)
+  { 
+    eigen_utils::mapEigenToStdVector<Vector3d>(out, a_rot_);
+  }
+
+
+
  protected:
 
   // handles to get robot states and sensor data.
@@ -308,6 +330,10 @@ class RLAccelerationBasedController
   Matrix7d mass_matrix_;
   Vector7d coriolis_;
   Vector7d prev_tau_cmd_;
+
+  Vector6d u_force_;
+  Vector3d a_pos_;
+  Vector3d a_rot_;
 
   // sensor frame in end-effector
   Vector3d EE_p_S_;

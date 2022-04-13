@@ -48,6 +48,9 @@ void RLAccelerationBasedController::start()
   // reset compliant frame
   isRunning = true;
   dq_filter_.setZero();
+  u_force_.setZero();
+  a_pos_.setZero();
+  a_rot_.setZero();
 
 }
 
@@ -93,21 +96,33 @@ Vector7d RLAccelerationBasedController::forward(const Vector3d& pd,
     error_dot_ = desired_.velocity - current_.velocity;
 
     // position PD control
-    Vector3d a_pos = Kp_.topLeftCorner(3, 3) * error_.head(3) +
+    a_pos_ = Kp_.topLeftCorner(3, 3) * error_.head(3) +
                       Kd_.topLeftCorner(3, 3) * error_dot_.head(3);
-    Vector3d a_rot = Kp_.bottomRightCorner(3, 3) * error_.tail(3) +
+    a_rot_ = Kp_.bottomRightCorner(3, 3) * error_.tail(3) +
                       Kd_.bottomRightCorner(3, 3) * error_dot_.tail(3);
 
     // force P controler
-    Vector6d u_force = Kf_ * (desired_.force-current_.force);
+    Vector6d ef = desired_.force-(current_.force-f_offset_);
+    // for (int i = 0; i < 6; ++i)
+    // { 
+    //   if (std::abs(ef[i]) < 0.8)
+    //   {
+    //     ef[i]=0.;
+    //   }
+    // }
+    // ROS_DEBUG_STREAM_THROTTLE(1., "force error: "<<ef);
+    // ROS_DEBUG_STREAM_THROTTLE(1., "desired force: "<<desired_.force);
+    
+    u_force_ = Kf_ * ef;
+
 
     Eigen::MatrixXd jacobian_pinv_;
     pseudoInverse(jacobian_, jacobian_pinv_, true);
     
     // ======================== TODO ==================================================
     // ============== (1) dot_J*dot_q; (2) Null space ================================
-    tau_cmd = mass_matrix_ * (jacobian_pinv_.leftCols(3) * (a_pos + u_rl_) + 
-              jacobian_pinv_.rightCols(3) * a_rot ) + mass_matrix_*jacobian_pinv_*u_force + coriolis_;
+    tau_cmd = mass_matrix_ * (jacobian_pinv_.leftCols(3) * (a_pos_ + u_rl_) + 
+              jacobian_pinv_.rightCols(3) * a_rot_ ) + mass_matrix_*jacobian_pinv_*u_force_ + coriolis_;
 
     // saturate torque
     saturateTorqueRate(tau_cmd, prev_tau_cmd_, dtau_max_);
