@@ -18,7 +18,7 @@ def set_load(args):
         offset = 0.036
         inertia = [0] * 9
         com = [0, 0, 0.111]
-        mass = 0.0625
+        mass = 0.15516
     elif args.shape == "triangle":
         offset = 0.036
         inertia = [0] * 9
