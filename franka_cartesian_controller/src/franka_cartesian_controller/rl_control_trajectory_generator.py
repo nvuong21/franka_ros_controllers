@@ -84,14 +84,12 @@ class RLControlTrajectoryGenerator:
         rospy.logdebug(f"Subscribed to {robot_state_topic} topic")
 
         rl_command_topic ='/rl_control_trajectory_generator/policy_command'
-        self._rl_policy_publisher = rospy.Publisher(rl_command_topic, RLPolicyCommand, 1)
-        self._command_index = 0
-        self._publish_rate = 500
+        self._rl_policy_publisher = rospy.Publisher(rl_command_topic, RLPolicyCommand, queue_size=1)
+ 
+        self._publish_rate = 1000
         self._command = RLPolicyCommand()
 
 
-    def reset(self):
-        self._command_index = 0 
 
     def _robot_state_callback(self, msg):
         with self._lock:
@@ -111,18 +109,18 @@ class RLControlTrajectoryGenerator:
 
     def write_command_msg(self, data):
 
-        self._command.discrete_time = self._command_index
+        self._command.discrete_time = data['discrete_time']
         self._command.pd = data['pd']
         self._command.qd = data['qd']
         self._command.fd = data['fd']
         self._command.vd = data['vd']
         self._command.u_rl = data['u_rl']
-        self._command_index +=1 
+        
 
 
     def publish_command(self):
-        if not rospy.is_shutdown():
-            self._rl_policy_publisher.publish(self._command)
+        # while not rospy.is_shutdown():
+        self._rl_policy_publisher.publish(self._command)
 
 
 

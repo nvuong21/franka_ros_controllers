@@ -280,22 +280,22 @@ void RLControlTrajectoryGenerator::rlcommandCB(const franka_cartesian_controller
   rl_policy_command_buffer_.writeFromNonRT(*msg);
 
   int discrete_time = msg->discrete_time;
-  
+  ROS_DEBUG_STREAM_THROTTLE(1., "discrete_time: "<<discrete_time);
   if (discrete_time == 0)
   {
     pre_msg_stamp_ = ros::Time::now().toSec();
     msg_recieved_time_stamp_ = ros::Time::now().toSec();
     pre_discrete_time_stamp_ = 0;
   }
-  else if ((discrete_time - pre_discrete_time_stamp_) !=1)
+  else if ((discrete_time - pre_discrete_time_stamp_) !=0.01)
   {
     ROS_DEBUG("RLControlTrajectory_generator: Subscriber missed rl command.");
   }
   else {
     msg_recieved_time_stamp_ = ros::Time::now().toSec();
-    if ((msg_recieved_time_stamp_ - pre_msg_stamp_) > 0.002)
+    if ((msg_recieved_time_stamp_ - pre_msg_stamp_) > 0.01)
     {
-      ROS_DEBUG("RLControlTrajectory_generator: rl policy commmand is received with less than 500 Hz.");
+      ROS_DEBUG("RLControlTrajectory_generator: rl policy commmand is received with less than 100 Hz.");
     }
     pre_msg_stamp_ = ros::Time::now().toSec();
     pre_discrete_time_stamp_ = msg->discrete_time;

@@ -136,6 +136,7 @@ bool MotionGenerator::init(hardware_interface::RobotHW* robot_hw,
     ROS_WARN_STREAM("Exception getting model handle: " << ex.what());
   }
 
+  ROS_ERROR_STREAM("---- test: "<<hasFtSensor);
   // initialize controller
   if (hasFtSensor)
   {

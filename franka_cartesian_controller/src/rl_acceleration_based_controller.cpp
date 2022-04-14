@@ -89,11 +89,17 @@ Vector7d RLAccelerationBasedController::forward(const Vector3d& pd,
 
     // position error
     error_.head(3) = desired_.position - current_.position;
-    error_(2)=0;
+    
     // orientation error
     error_.tail(3) = transformation::quaternionDifference(current_.quaternion,
                                                           desired_.quaternion);
     error_dot_ = desired_.velocity - current_.velocity;
+
+
+    // ROS_DEBUG_STREAM_THROTTLE(1., "position_err: "<<error_.head(3));
+    // ROS_DEBUG_STREAM_THROTTLE(1., "velocity_err: "<<error_dot_);
+    // ROS_DEBUG_STREAM_THROTTLE(1., 'desired_velocity: '<<desired_.velocity)
+
 
     // position PD control
     a_pos_ = Kp_.topLeftCorner(3, 3) * error_.head(3) +
