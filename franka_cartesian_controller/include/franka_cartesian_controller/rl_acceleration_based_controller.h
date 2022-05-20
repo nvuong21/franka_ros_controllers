@@ -1,5 +1,5 @@
 // TODO
-// - add gain target (update by moving average at each command call)
+// - add gain target (update by moving average at each command cEigen::all)
 
 #pragma once
 
@@ -7,8 +7,11 @@
 #include <franka_hw/franka_model_interface.h>
 #include <franka_hw/franka_state_interface.h>
 #include <hardware_interface/force_torque_sensor_interface.h>
+#include <eigen3/Eigen/Core>
 
 
+using Eigen::all;
+using Eigen::last;  
 
 // rl acceleration-based controller:
 // 
@@ -34,6 +37,7 @@ class RLAccelerationBasedController
       dq_record.setZero();
       dq_raw_record.setZero();
       force_raw_record.setZero();
+      dq_memory.setZero();
     }
 
     void setToCurrent(const franka::RobotState& robot_state)
@@ -50,6 +54,13 @@ class RLAccelerationBasedController
 
       dq_raw_record = Vector7d::Map(robot_state.dq.data());
       dq_record = dq_raw_record;
+
+      for (int i=0; i<dq_memory.cols()-1;i++)
+      {
+        dq_memory(all, i) = dq_memory(all, i+1);
+      }
+      dq_memory(all, last)= dq_raw_record;
+
       q_record = Vector7d::Map(robot_state.q.data());
       force_raw_record = transformation::transformSpatial(fK, quaternion);
       // force = fK;
@@ -65,6 +76,13 @@ class RLAccelerationBasedController
       //
       dq_raw_record = Vector7d::Map(robot_state.dq.data());
       dq_record = dq_raw_record;
+
+      for (int i=0; i<dq_memory.cols()-1;i++)
+      {
+        dq_memory(all, i) = dq_memory(all, i+1);
+      }
+      dq_memory(all, last)= dq_raw_record;
+
       q_record = Vector7d::Map(robot_state.q.data());
       force_raw_record =f;
     }
@@ -78,6 +96,7 @@ class RLAccelerationBasedController
     Vector7d dq_record;
     Vector7d dq_raw_record;
     Vector6d force_raw_record;
+    Eigen::Matrix<double, 7, 10> dq_memory;
   };
 
   // Controller ---- constructor--------------------------------------------------------------
@@ -129,14 +148,20 @@ class RLAccelerationBasedController
   Vector7d forward(const Vector3d& pd, const Quaterniond& qd,
                    const Vector6d& vd = Vector6d::Zero(),
                    const Vector6d& fd = Vector6d::Zero(),
-                   const Vector3d& u_rl = Vector3d::Zero());
+                   const Vector3d& u_rl = Vector3d::Zero(),
+                   const Vector3d& Kp_rt = Vector3d::Zero(),
+                   const Vector3d& Kd_rt = Vector3d::Zero(),
+                   const Vector3d& Kf_rt = Vector3d::Zero());
   Vector7d updateAndForward(const Vector3d& pd, const Quaterniond& qd,
                             const Vector6d& vd = Vector6d::Zero(),
                             const Vector6d& fd = Vector6d::Zero(),
-                            const Vector3d& u_rl = Vector3d::Zero())
+                            const Vector3d& u_rl = Vector3d::Zero(),
+                           const Vector3d& Kp_rt = Vector3d::Zero(),
+                           const Vector3d& Kd_rt = Vector3d::Zero(),
+                           const Vector3d& Kf_rt = Vector3d::Zero())
   {
     EndEffectorState current_state = updateState();
-    return forward(pd, qd, vd, fd, u_rl);
+    return forward(pd, qd, vd, fd, u_rl, Kp_rt, Kd_rt, Kf_rt);
   }
 
   //--- start, reset, and stop----------------------------------------------------
@@ -291,7 +316,6 @@ class RLAccelerationBasedController
   }
 
 
-
  protected:
 
   // handles to get robot states and sensor data.
@@ -326,10 +350,12 @@ class RLAccelerationBasedController
   // dq (filtered to compute v)
   Vector7d dq_filter_;
 
+
   Eigen::Matrix<double, 6, 7> jacobian_;
   Matrix7d mass_matrix_;
   Vector7d coriolis_;
   Vector7d prev_tau_cmd_;
+  Vector7d tau_cmd_compare;
 
   Vector6d u_force_;
   Vector3d a_pos_;
@@ -346,7 +372,10 @@ class RLAccelerationBasedController
   // max dtau
   const double dtau_max_{1.0};
   // low pass filter param
-  const double alpha_{0.97};  // reach 95% of target after 0.3s
+  const double alpha_q_{0.1}; 
+  const double alpha_f_{0.95};
+  const double alpha_v_{1.};
+
 
 
 };

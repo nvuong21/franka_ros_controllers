@@ -2,6 +2,7 @@
 
 #include <controller_interface/multi_interface_controller.h>
 #include <franka_cartesian_controller/rl_acceleration_based_controller.h>
+// #include <franka_joint_position_controller/joint_position_controller.h>
 #include <franka_hw/franka_model_interface.h>
 #include <franka_hw/franka_state_interface.h>
 #include <franka_hw/trigger_rate.h>
@@ -18,6 +19,7 @@
 #include <franka_cartesian_controller/RobotState.h>
 #include <franka_cartesian_controller/RLPolicyCommand.h>
 #include <franka_cartesian_controller/TrajectoryData.h>
+#include <franka_cartesian_controller/JointAngles.h>
 
 namespace franka_cartesian_controller
 {
@@ -46,9 +48,13 @@ class RLControlTrajectoryGenerator: public controller_interface::MultiInterfaceC
 
   ros::Subscriber sub_command_;
   realtime_tools::RealtimeBuffer<franka_cartesian_controller::RLPolicyCommand> rl_policy_command_buffer_;
-
+  // realtime_tools::RealtimeBuffer<franka_cartesian_controller::JointAngles> initial_angle_buffer_;
 
   void rlcommandCB(const franka_cartesian_controller::RLPolicyCommandConstPtr &msg);
+
+  // void initializingCB(const franka_cartesian_controller::JointAnglesConstPtr &msg);
+
+
 
   double msg_recieved_time_stamp_;
   double pre_msg_stamp_;
@@ -70,7 +76,7 @@ class RLControlTrajectoryGenerator: public controller_interface::MultiInterfaceC
   realtime_tools::RealtimePublisher<TrajectoryData> trajectory_publisher_;
 
   std::shared_ptr<RLAccelerationBasedController> controller_;
-
+  // std::shared_ptr<FrankaJointPositionController> joint_position_controller_;
 
   // 
   struct TimeData

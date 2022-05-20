@@ -156,6 +156,9 @@ bool RLControlTrajectoryGenerator::init(hardware_interface::RobotHW* robot_hw,
   }
 
 
+  // // initialize joint position controller 
+  // joint_position_controller_.init();
+
   return true;
 }
 
@@ -184,6 +187,13 @@ void RLControlTrajectoryGenerator::starting(const ros::Time& time)
   std::fill(cmd.vd.begin(), cmd.vd.end(), 0);
   cmd.u_rl.resize(3);
   std::fill(cmd.u_rl.begin(), cmd.u_rl.end(), 0);
+  cmd.Kp_rt.resize(3);
+  std::fill(cmd.Kp_rt.begin(), cmd.Kp_rt.end(), 20);
+  cmd.Kd_rt.resize(3);
+  std::fill(cmd.Kp_rt.begin(), cmd.Kp_rt.end(), 20);
+  cmd.Kf_rt.resize(3);
+  std::fill(cmd.Kp_rt.begin(), cmd.Kp_rt.end(), 0);  
+
   rl_policy_command_buffer_.writeFromNonRT(cmd);
 }
 
@@ -206,6 +216,9 @@ void RLControlTrajectoryGenerator::update(const ros::Time& time, const ros::Dura
 
 
   franka_cartesian_controller::RLPolicyCommand command_msg = *(rl_policy_command_buffer_.readFromRT());
+
+  ROS_DEBUG_STREAM_THROTTLE(1., "command_msg: "<<command_msg);
+
   Vector3d pd = Vector3d::Map(command_msg.pd.data());
   Quaterniond qd;
   qd.w() = command_msg.qd[0];
@@ -215,7 +228,10 @@ void RLControlTrajectoryGenerator::update(const ros::Time& time, const ros::Dura
   Vector6d vd = Vector6d::Map(command_msg.vd.data());
   Vector6d fd = Vector6d::Map(command_msg.fd.data());
   Vector3d u_rl = Vector3d::Map(command_msg.u_rl.data());
-  Vector7d tau_cmd = controller_->updateAndForward(pd, qd, vd,fd, u_rl);
+  Vector3d Kp_rt = Vector3d::Map(command_msg.Kp_rt.data());
+  Vector3d Kd_rt = Vector3d::Map(command_msg.Kd_rt.data());
+  Vector3d Kf_rt = Vector3d::Map(command_msg.Kf_rt.data());
+  Vector7d tau_cmd = controller_->updateAndForward(pd, qd, vd,fd, u_rl, Kp_rt, Kd_rt, Kf_rt);
 
   // write to hardware
   for (size_t i = 0; i < 7; i++)
@@ -279,30 +295,17 @@ void RLControlTrajectoryGenerator::rlcommandCB(const franka_cartesian_controller
 {
   rl_policy_command_buffer_.writeFromNonRT(*msg);
 
-  int discrete_time = msg->discrete_time;
+  float discrete_time = msg->discrete_time;
   ROS_DEBUG_STREAM_THROTTLE(1., "discrete_time: "<<discrete_time);
-  if (discrete_time == 0)
-  {
-    pre_msg_stamp_ = ros::Time::now().toSec();
-    msg_recieved_time_stamp_ = ros::Time::now().toSec();
-    pre_discrete_time_stamp_ = 0;
-  }
-  else if ((discrete_time - pre_discrete_time_stamp_) !=0.01)
-  {
-    ROS_DEBUG("RLControlTrajectory_generator: Subscriber missed rl command.");
-  }
-  else {
-    msg_recieved_time_stamp_ = ros::Time::now().toSec();
-    if ((msg_recieved_time_stamp_ - pre_msg_stamp_) > 0.01)
-    {
-      ROS_DEBUG("RLControlTrajectory_generator: rl policy commmand is received with less than 100 Hz.");
-    }
-    pre_msg_stamp_ = ros::Time::now().toSec();
-    pre_discrete_time_stamp_ = msg->discrete_time;
-  }
-}
 
 }
 
+
+
+
+
+
+
+}
 PLUGINLIB_EXPORT_CLASS(franka_cartesian_controller::RLControlTrajectoryGenerator,
                        controller_interface::ControllerBase)

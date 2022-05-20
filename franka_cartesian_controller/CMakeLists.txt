@@ -32,6 +32,7 @@ add_message_files(
   RobotState.msg
   RLPolicyCommand.msg
   TrajectoryData.msg
+  JointAngles.msg
 )
 
 # service
