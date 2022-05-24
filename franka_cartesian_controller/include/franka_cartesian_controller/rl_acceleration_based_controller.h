@@ -360,6 +360,7 @@ class RLAccelerationBasedController
   Vector6d u_force_;
   Vector3d a_pos_;
   Vector3d a_rot_;
+  Vector3d pre_position_;
 
   // sensor frame in end-effector
   Vector3d EE_p_S_;
@@ -372,7 +373,7 @@ class RLAccelerationBasedController
   // max dtau
   const double dtau_max_{1.0};
   // low pass filter param
-  const double alpha_q_{0.1}; 
+  const double alpha_q_{0.95}; 
   const double alpha_f_{0.95};
   const double alpha_v_{1.};
 

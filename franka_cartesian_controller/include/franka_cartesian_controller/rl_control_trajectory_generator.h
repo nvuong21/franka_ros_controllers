@@ -20,7 +20,7 @@
 #include <franka_cartesian_controller/RLPolicyCommand.h>
 #include <franka_cartesian_controller/TrajectoryData.h>
 #include <franka_cartesian_controller/JointAngles.h>
-
+#include <franka_hw/franka_hw.h>
 namespace franka_cartesian_controller
 {
 // Trajectory Generator:

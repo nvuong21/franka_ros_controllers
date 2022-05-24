@@ -142,8 +142,6 @@ Vector7d RLAccelerationBasedController::forward(const Vector3d& pd,
     Eigen::MatrixXd jacobian_pinv_;
     pseudoInverse(jacobian_, jacobian_pinv_, true);
     
-    // ======================== TODO ==================================================
-    // ============== (1) dot_J*dot_q; (2) Null space ================================
 
     tau_cmd_compare = Vector7d::Zero();
 
@@ -155,12 +153,29 @@ Vector7d RLAccelerationBasedController::forward(const Vector3d& pd,
     // saturate torque
 
     saturateTorqueRate(tau_cmd, prev_tau_cmd_, dtau_max_);
+
+
+
+    // ========================== Debug ====================================
+ 
+    Vector7d torque_a_pos;
+    Vector7d torque_a_ros;
+    torque_a_pos = jacobian_pinv_.leftCols(3) * a_pos_;
+    torque_a_ros = jacobian_pinv_.rightCols(3) * a_rot_;
+    ROS_DEBUG_STREAM_THROTTLE(1., "torque a_pos: "<<torque_a_pos);
+    ROS_DEBUG_STREAM_THROTTLE(1., "torque a_ros: "<<torque_a_ros);   
     // ROS_DEBUG_STREAM_THROTTLE(1., "torque_without_coriolis: "<<tau_cmd_compare);
     ROS_DEBUG_STREAM_THROTTLE(1., "a_pos: "<<a_pos_);
-    ROS_DEBUG_STREAM_THROTTLE(1., "a_ros: "<<a_rot_);    
-    ROS_DEBUG_STREAM_THROTTLE(1., "torque_a_pos: "<<tau_cmd_compare);
-    ROS_DEBUG_STREAM_THROTTLE(1., "torque: "<<tau_cmd);
-    ROS_DEBUG_STREAM_THROTTLE(1., "f_offset: "<<f_offset_);
+    ROS_DEBUG_STREAM_THROTTLE(1., "a_ros: "<<a_rot_);   
+    ROS_DEBUG_STREAM_THROTTLE(1., "error_: "<<error_);
+
+
+    // ROS_DEBUG_STREAM_THROTTLE(1., "torque_a_pos: "<<tau_cmd_compare);
+    // ROS_DEBUG_STREAM_THROTTLE(1., "torque: "<<tau_cmd);
+    // ROS_DEBUG_STREAM_THROTTLE(1., "f_offset: "<<f_offset_);
+    // ROS_DEBUG_STREAM_THROTTLE(1., "mass_matrix: "<<mass_matrix_);
+    // ROS_DEBUG_STREAM_THROTTLE(1., "jacobian_pinv_: "<<jacobian_pinv_);
+
     // ROS_DEBUG_STREAM_THROTTLE(1., "prev_torque: "<<prev_tau_cmd_);
     // ROS_DEBUG_STREAM_THROTTLE(1., "dtau_max_: "<<dtau_max_);    
 
@@ -192,18 +207,19 @@ RLAccelerationBasedController::EndEffectorState RLAccelerationBasedController::u
 
   current_.q_record = Vector7d::Map(robot_state.q.data());
   Vector7d dq(Vector7d::Map(robot_state.dq.data()));
-  // dq_filter_ = (1 - alpha_q_) * dq_filter_ + alpha_q_ * dq;
+  dq_filter_ = (1 - alpha_q_) * dq_filter_ + alpha_q_ * dq;
 
 
 
-  for (int i=0; i<current_.dq_memory.cols()-1;i++)
-  {
-    current_.dq_memory(all, i) = current_.dq_memory(all, i+1);
-  }
-  current_.dq_memory(all, last)= dq;
-  dq_filter_ = current_.dq_memory.rowwise().sum()/current_.dq_memory.cols();
+  // ----------- the average filter for dq -----------------------------
+  // for (int i=0; i<current_.dq_memory.cols()-1;i++)
+  // {
+  //   current_.dq_memory(all, i) = current_.dq_memory(all, i+1);
+  // }
+  // current_.dq_memory(all, last)= dq;
+  // dq_filter_ = current_.dq_memory.rowwise().sum()/current_.dq_memory.cols();
 
-  current_.dq_record = dq_filter_;
+  // current_.dq_record = dq_filter_;
   current_.dq_raw_record = dq;
   
   
@@ -232,12 +248,18 @@ RLAccelerationBasedController::EndEffectorState RLAccelerationBasedController::u
   // Current Jacobian (dx = J dq)
   std::array<double, 42> jacobian_array = model_handle_->getZeroJacobian(franka::Frame::kEndEffector);
   jacobian_ = Eigen::Matrix<double, 6, 7>::Map(jacobian_array.data());
-
+  current_.velocity = jacobian_ * dq_filter_;
+  // current_.velocity = (1 - alpha_v_)*current_.velocity + alpha_v_ * velocity;
   // Current velocity (computed from dq via Jacobian; dq is filtered.)
-  Vector6d velocity = jacobian_ * dq_filter_;
-
-  current_.velocity = (1 - alpha_v_)*current_.velocity + alpha_v_ * velocity;
-
+  
+  // Compuate velocity from Finite difference. 
+  // Vector3d pos_velocity = (current_.position - pre_position_)/0.001; 
+  
+  // for (int i=0; i<3;i++)
+  // { 
+  //   current_.velocity(i) = pos_velocity(i);
+  //   pre_position_(i) = current_.position(i);
+  // }
 
   std::array<double, 7> coriolis_array = model_handle_->getCoriolis();
   Eigen::Map<Vector7d> coriolis(coriolis_array.data());
@@ -248,6 +270,7 @@ RLAccelerationBasedController::EndEffectorState RLAccelerationBasedController::u
   prev_tau_cmd_ = Vector7d::Map(robot_state.tau_J_d.data());
 
   auto current_state = current_;
+
 
   return current_state;
 }

@@ -74,6 +74,8 @@ bool RLControlTrajectoryGenerator::init(hardware_interface::RobotHW* robot_hw,
       return false;
     }
   }
+
+
   // state interface
   auto* state_interface = robot_hw->get<franka_hw::FrankaStateInterface>();
   if (state_interface == nullptr)
@@ -217,7 +219,7 @@ void RLControlTrajectoryGenerator::update(const ros::Time& time, const ros::Dura
 
   franka_cartesian_controller::RLPolicyCommand command_msg = *(rl_policy_command_buffer_.readFromRT());
 
-  ROS_DEBUG_STREAM_THROTTLE(1., "command_msg: "<<command_msg);
+  // ROS_DEBUG_STREAM_THROTTLE(1., "command_msg: "<<command_msg);
 
   Vector3d pd = Vector3d::Map(command_msg.pd.data());
   Quaterniond qd;
@@ -233,13 +235,18 @@ void RLControlTrajectoryGenerator::update(const ros::Time& time, const ros::Dura
   Vector3d Kf_rt = Vector3d::Map(command_msg.Kf_rt.data());
   Vector7d tau_cmd = controller_->updateAndForward(pd, qd, vd,fd, u_rl, Kp_rt, Kd_rt, Kf_rt);
 
+
+  
+  ROS_DEBUG_STREAM_THROTTLE(1., "torque: "<<tau_cmd);
   // write to hardware
   for (size_t i = 0; i < 7; i++)
   {
     joint_handles_[i].setCommand(tau_cmd(i));
   }
 
-  // publish state
+
+
+  // publish state --------
   publish();
 
   ROS_DEBUG_STREAM_THROTTLE(
@@ -296,7 +303,7 @@ void RLControlTrajectoryGenerator::rlcommandCB(const franka_cartesian_controller
   rl_policy_command_buffer_.writeFromNonRT(*msg);
 
   float discrete_time = msg->discrete_time;
-  ROS_DEBUG_STREAM_THROTTLE(1., "discrete_time: "<<discrete_time);
+  // ROS_DEBUG_STREAM_THROTTLE(1., "discrete_time: "<<discrete_time);
 
 }
 
