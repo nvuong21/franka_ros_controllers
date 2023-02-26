@@ -100,7 +100,7 @@ inline Vector3d quaternionDifference(Quaterniond current, Quaterniond target)
 {
   if (current.coeffs().dot(target.coeffs()) < 0)
   {
-    current.coeffs() << current.coeffs();
+    current.coeffs() << -current.coeffs();
   }
   // relative rotation in base frame
   Quaterniond quat_error(target * current.inverse());
